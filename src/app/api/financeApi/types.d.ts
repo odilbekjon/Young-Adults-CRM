@@ -102,8 +102,25 @@ export interface DebtorRow {
   phone: string;
   groupId: string | null;
   groupName: string;
+  // Every group the debtor is in (the list above carries only the first id): what
+  // the Debtors page's Group filter looks at.
+  groups: DebtorGroupRef[];
   balance: number;
   status: string | null;
+}
+
+export interface DebtorGroupRef {
+  id: string;
+  name: string;
+  status: string | null;
+}
+
+// Everything GET /finance/debtors can narrow by itself. The Debtors page's other
+// filters (status, group, debt amount) are applied on this side to the complete list.
+export type DebtorsRangeQueryArgs = Pick<DebtorsQueryArgs, "branchId" | "startDate" | "endDate" | "search">;
+
+export interface DebtorsRangeResult {
+  rows: DebtorRow[];
 }
 
 export interface DebtorsMeta {

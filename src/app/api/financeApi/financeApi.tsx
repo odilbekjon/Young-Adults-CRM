@@ -13,6 +13,8 @@ import {
     DebtorsQueryArgs,
     DebtorRow,
     DebtorsResult,
+    DebtorsRangeQueryArgs,
+    DebtorsRangeResult,
     PaymentMethod,
     PaymentMethodsResponse,
     ExpenseCategory,
@@ -196,15 +198,25 @@ const normalizeDebtorRow = (raw: unknown, index: number): DebtorRow => {
     // empty and every row showed "—" regardless of real enrollment.
     const groupsArray = Array.isArray(obj.groups) ? (obj.groups as Record<string, unknown>[]) : [];
 
+    const groupId = asId(obj.groupId ?? group.id ?? groupsArray[0]?.id ?? (typeof obj.group === "string" ? obj.group : undefined)) || null;
+    const groupName = asString(
+        obj.groupName ?? group.name ?? (typeof obj.group === "string" ? obj.group : "")
+    ) || groupsArray.map((g) => asString(g.name)).filter(Boolean).join(", ");
+    // Every group of the debtor; a row that only names one group (flat or nested) has that one.
+    const groups = groupsArray.length > 0
+        ? groupsArray
+            .map((g) => ({ id: asId(g.id), name: asString(g.name), status: g.status ? asString(g.status) : null }))
+            .filter((g) => g.id !== "")
+        : groupId ? [{ id: groupId, name: groupName, status: null }] : [];
+
     return {
         id: asString(obj.id ?? obj.studentId ?? student.id ?? `row-${index}`),
         studentId: asId(obj.studentId ?? student.id ?? obj.id) || null,
         name: asString(obj.name ?? student.name ?? obj.studentName),
         phone: asString(obj.phone ?? student.phone ?? obj.studentPhone),
-        groupId: asId(obj.groupId ?? group.id ?? groupsArray[0]?.id ?? (typeof obj.group === "string" ? obj.group : undefined)) || null,
-        groupName: asString(
-            obj.groupName ?? group.name ?? (typeof obj.group === "string" ? obj.group : "")
-        ) || groupsArray.map((g) => asString(g.name)).filter(Boolean).join(", "),
+        groupId,
+        groupName,
+        groups,
         balance: asMoney(obj.balance ?? obj.debt ?? obj.amount),
         status: obj.status ? asString(obj.status) : null,
     };
@@ -598,6 +610,50 @@ export const financeApi = baseApi.injectEndpoints({
                 rows: normalizeDebtorRows(response?.data),
                 meta: normalizeListMeta(response?.meta),
             }),
+            providesTags: ["payment", "student"],
+        }),
+        // GET /finance/debtors walked page by page until EVERY debtor of the search / dates /
+        // branch is here. The backend filters only by those, so the Debtors page applies its
+        // other filters (status, group, debt amount) to this complete list and pages it on
+        // its own side - which is only honest if the list is complete: one that cannot be
+        // loaded in full is an error, never a silently shortened result.
+        debtorsRange: builder.query<DebtorsRangeResult, DebtorsRangeQueryArgs>({
+            queryFn: async (args, _api, _extra, fetchWithBQ) => {
+                const fetchPage = (page: number, limit: number) =>
+                    fetchWithBQ({ url: `${PATHS.DEBTORS}?${buildFinanceListQueryString({ ...args, page, limit })}`, method: "GET" });
+                type PageBody = { data?: unknown; meta?: unknown } | undefined;
+
+                let limit = PAYMENTS_RANGE_PAGE_SIZES[0];
+                let first = await fetchPage(1, limit);
+                for (const smaller of PAYMENTS_RANGE_PAGE_SIZES.slice(1)) {
+                    if (!isPageSizeRejection(first.error)) break;
+                    limit = smaller;
+                    first = await fetchPage(1, limit);
+                }
+                if (first.error) return { error: first.error };
+
+                const firstBody = first.data as PageBody;
+                const meta = normalizeListMeta(firstBody?.meta);
+                if (meta.total > PAYMENTS_RANGE_MAX_ROWS) {
+                    return { error: { status: "CUSTOM_ERROR", error: TOO_MANY_PAYMENTS, data: { total: meta.total } } };
+                }
+
+                // In the backend's order (largest debt first); a row met twice is kept once.
+                const rows = new Map<string, DebtorRow>();
+                normalizeDebtorRows(firstBody?.data).forEach((row) => rows.set(row.id, row));
+
+                const lastPage = meta.totalPages || Math.ceil(meta.total / limit);
+                const otherPages = Array.from({ length: Math.max(0, lastPage - 1) }, (_, i) => i + 2);
+                const fetched = await runLimitedSettled(otherPages, PAYMENTS_RANGE_MAX_PARALLEL, async (page) => fetchPage(page, limit));
+                for (const page of fetched) {
+                    if (page.status === "rejected") return { error: { status: "FETCH_ERROR", error: String(page.reason) } };
+                    if (page.value.error) return { error: page.value.error };
+                    normalizeDebtorRows((page.value.data as PageBody)?.data).forEach((row) => rows.set(row.id, row));
+                }
+
+                if (rows.size < meta.total) return { error: { status: "CUSTOM_ERROR", error: INCOMPLETE_PAYMENTS } };
+                return { data: { rows: [...rows.values()] } };
+            },
             providesTags: ["payment", "student"],
         }),
         debtorsTotal: builder.query<FinanceTotalResult, DebtorsQueryArgs>({
@@ -1002,6 +1058,7 @@ export const {
     useUpdatePaymentMutation,
     useFinanceChartQuery,
     useDebtorsQuery,
+    useDebtorsRangeQuery,
     useDebtorsTotalQuery,
     useLazyDebtorsExcelQuery,
     useDebtorReceiptQuery,

@@ -1029,6 +1029,7 @@
       "quantity": "Количество — {{count}}",
       "exportExcel": "Экспорт в Excel",
       "exportError": "Не удалось экспортировать список. Попробуйте снова.",
+      "exportFilteredHint": "Файл Excel не учитывает фильтры по группе, сумме долга и полю поиска. Сбросьте их, чтобы экспортировать.",
       "summary": {
         "total": "Всего:",
         "totalOnPeriod": "Всего за период:"
@@ -1046,7 +1047,16 @@
         "task": "Задача",
         "noDateSelected": "Дата не выбрана",
         "filter": "Фильтр",
-        "selectPlaceholder": "Выберите"
+        "reset": "Сбросить",
+        "selectPlaceholder": "Выберите",
+        "allGroups": "Все группы",
+        "amountPlaceholder": "0",
+        "searchByBoth": "Имя или телефон",
+        "searchByName": "Имя",
+        "searchByPhone": "Телефон",
+        "statusActive": "Активные (не в архиве)",
+        "statusArchived": "В архиве",
+        "statusAll": "Все"
       },
       "table": {
         "rowsPerPage": "Строк на странице:",

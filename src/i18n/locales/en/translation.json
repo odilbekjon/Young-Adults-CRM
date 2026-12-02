@@ -1023,6 +1023,7 @@
       "quantity": "Quantity — {{count}}",
       "exportExcel": "Export to Excel",
       "exportError": "Failed to export the list. Please try again.",
+      "exportFilteredHint": "The Excel file cannot follow the group, debt amount and search-by filters. Clear them to export.",
       "summary": {
         "total": "Total:",
         "totalOnPeriod": "Total on period:"
@@ -1040,7 +1041,16 @@
         "task": "Task",
         "noDateSelected": "No date selected",
         "filter": "Filter",
-        "selectPlaceholder": "Select"
+        "reset": "Reset",
+        "selectPlaceholder": "Select",
+        "allGroups": "All groups",
+        "amountPlaceholder": "0",
+        "searchByBoth": "Name or phone",
+        "searchByName": "Name",
+        "searchByPhone": "Phone",
+        "statusActive": "Active (Not archived)",
+        "statusArchived": "Archived",
+        "statusAll": "All"
       },
       "table": {
         "rowsPerPage": "Rows per page:",

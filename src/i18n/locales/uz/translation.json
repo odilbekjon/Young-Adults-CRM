@@ -1023,6 +1023,7 @@
       "quantity": "Soni — {{count}}",
       "exportExcel": "Excelga eksport",
       "exportError": "Ro'yxatni eksport qilib bo'lmadi. Qaytadan urinib ko'ring.",
+      "exportFilteredHint": "Excel fayl guruh, qarz summasi va qidiruv maydoni filtrlarini hisobga ola olmaydi. Eksport uchun ularni tozalang.",
       "summary": {
         "total": "Jami:",
         "totalOnPeriod": "Davr uchun jami:"
@@ -1040,7 +1041,16 @@
         "task": "Vazifa",
         "noDateSelected": "Sana tanlanmagan",
         "filter": "Filtr",
-        "selectPlaceholder": "Tanlang"
+        "reset": "Tozalash",
+        "selectPlaceholder": "Tanlang",
+        "allGroups": "Barcha guruhlar",
+        "amountPlaceholder": "0",
+        "searchByBoth": "Ism yoki telefon",
+        "searchByName": "Ism",
+        "searchByPhone": "Telefon",
+        "statusActive": "Faol (arxivlanmagan)",
+        "statusArchived": "Arxivlangan",
+        "statusAll": "Hammasi"
       },
       "table": {
         "rowsPerPage": "Sahifadagi qatorlar:",

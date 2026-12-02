@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { BsCashStack } from "react-icons/bs";
-import { FiMail, FiAlertCircle, FiDownload, FiFileText, FiEdit2 } from "react-icons/fi";
+import { FiMail, FiAlertCircle, FiDownload, FiFileText, FiEdit2, FiSliders } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import {
   CircularProgress, IconButton, Tooltip,
@@ -12,7 +12,7 @@ import {
 // Reuse the SAME SMS drawer/modal used on the Students page
 import { SendSmsModal } from "../../../../components/SendSmsModal";
 import { DebtorReceiptModal } from "../../../../components/DebtorReceiptModal";
-import { useDebtorsQuery, useDebtorsTotalQuery, useLazyDebtorsExcelQuery, useUpdateDebtMutation } from "../../../../app/api/financeApi";
+import { useDebtorsRangeQuery, useLazyDebtorsExcelQuery, useUpdateDebtMutation } from "../../../../app/api/financeApi";
 import type { DebtorRow } from "../../../../app/api/financeApi/types";
 import { useToast } from "../../../../Context/ToastContext";
 import { extractApiError } from "../../../../utils/extractApiError";
@@ -23,16 +23,13 @@ import type { RootState } from "../../../../app/store";
 import { useBranch } from "../../../../Context/BranchContext";
 import { downloadExcelBlob } from "../../../../utils/downloadExcel";
 import { usePersistedState } from "../../../../hooks/usePersistedState";
+import { MoneyInput } from "../../../../components/MoneyInput";
+import {
+  EMPTY_FILTERS, filterDebtors, groupOptionsOf, listedDebtOf, orderedDebtRange, serverArgsOf, withinDebtRange,
+  type DebtorFilters, type DebtorSearchBy, type DebtorStatusFilter,
+} from "./clientFilters";
 
 const PAGE_SIZE_OPTIONS = [20, 25, 50];
-
-interface AppliedFilters {
-  search: string;
-  startDate: string;
-  endDate: string;
-  page: number;
-  limit: number;
-}
 
 export const Debtors = () => {
   const navigate = useNavigate();
@@ -41,14 +38,14 @@ export const Debtors = () => {
   const branchId = useSelector((s: RootState) => s.branch.selectedBranchId);
   const { branchLabel } = useBranch();
 
-  // Draft inputs — only committed to the request on "Filter" click
-  const [draftSearch, setDraftSearch] = usePersistedState("debtors:draftSearch", "");
-  const [draftStartDate, setDraftStartDate] = usePersistedState("debtors:draftStartDate", "");
-  const [draftEndDate, setDraftEndDate] = usePersistedState("debtors:draftEndDate", "");
-
-  const [applied, setApplied] = usePersistedState<AppliedFilters>("debtors:applied", {
-    search: "", startDate: "", endDate: "", page: 1, limit: 20,
-  });
+  // Draft inputs — only committed on "Filter" click (v2: the filters are one object now)
+  const [draft, setDraft] = usePersistedState<DebtorFilters>("debtors:v2:draft", EMPTY_FILTERS);
+  const [applied, setApplied] = usePersistedState<DebtorFilters>("debtors:v2:applied", EMPTY_FILTERS);
+  const [page, setPage] = usePersistedState("debtors:v2:page", 1);
+  const [limit, setLimit] = usePersistedState("debtors:v2:limit", 20);
+  const [showFilters, setShowFilters] = useState(true);
+  const setField = <K extends keyof DebtorFilters>(key: K, value: DebtorFilters[K]) =>
+    setDraft((prev) => ({ ...prev, [key]: value }));
 
   const [selected, setSelected] = useState<string[]>([]); // uid based
   // DebtorRow.id (the row/uid key `selected` above tracks) is a different
@@ -107,54 +104,67 @@ export const Debtors = () => {
     }
   };
 
-  const queryArgs = useMemo(
-    () => ({
-      search: applied.search || undefined,
-      startDate: applied.startDate || undefined,
-      endDate: applied.endDate || undefined,
-      branchId: branchId ?? undefined,
-      page: applied.page,
-      limit: applied.limit,
-    }),
-    [applied, branchId]
-  );
-
-  const { data, isLoading, isFetching, isError, refetch } = useDebtorsQuery(queryArgs);
-  // Full-dataset total for the current filters (GET /finance/debtors/total) —
-  // distinct from the page-visible sum, which only covers the current page
-  // under server-side pagination.
-  const { data: totalData, isFetching: isTotalFetching } = useDebtorsTotalQuery(queryArgs);
+  // The backend narrows by the search text, the dates and the branch; the page loads
+  // every debtor for those and applies the rest (status, group, debt amount) itself,
+  // then pages the result.
+  const serverArgs = useMemo(() => serverArgsOf(applied, branchId), [applied, branchId]);
+  const { data, isLoading, isFetching, isError, refetch } = useDebtorsRangeQuery(serverArgs);
   const [fetchDebtorsExcel, { isFetching: isExporting }] = useLazyDebtorsExcelQuery();
 
-  const meta = data?.meta;
-  const total = meta?.total ?? 0;
-  const totalPages = Math.max(1, meta?.totalPages ?? 1);
+  const allRows = useMemo(() => data?.rows ?? [], [data]);
+  const groupOptions = useMemo(() => groupOptionsOf(allRows), [allRows]);
+  const filteredRows = useMemo(() => filterDebtors(allRows, applied), [allRows, applied]);
+
+  const total = filteredRows.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = useMemo(
+    () => filteredRows.slice((currentPage - 1) * limit, currentPage * limit),
+    [filteredRows, currentPage, limit]
+  );
 
   // The amount owed is the student's own balance (GET /students/{id}.balance —
   // exactly what the student profile shows), not the debtors endpoint's
   // separately computed figure, so this page can never disagree with the
-  // profile. Rows whose real balance turns out not to be a debt are dropped.
-  const rawRows = useMemo(() => data?.rows ?? [], [data]);
-  const ownBalances = useStudentBalances(rawRows.map((d) => d.studentId ?? ""));
-  const rows = useMemo(
-    () => rawRows.filter((d) => !d.studentId || ownBalances[d.studentId] === undefined || ownBalances[d.studentId] < 0),
-    [rawRows, ownBalances]
-  );
+  // profile. Rows whose real balance turns out not to be a debt are dropped, and
+  // so are rows whose own debt falls outside the debt amount asked for (the
+  // filter itself works on the figure the list states, which can differ).
+  const ownBalances = useStudentBalances(pageRows.map((d) => d.studentId ?? ""));
   const debtOf = (d: DebtorRow) => {
     const own = d.studentId ? ownBalances[d.studentId] : undefined;
-    return own !== undefined ? Math.max(0, -own) : Math.abs(d.balance);
+    return own !== undefined ? Math.max(0, -own) : listedDebtOf(d);
   };
-  // The endpoint total is a different calculation too — when every debtor fits
-  // on this page (and all their balances have arrived) the real sum is shown.
-  const allOwnLoaded = rawRows.length > 0 && rawRows.every((d) => !d.studentId || ownBalances[d.studentId] !== undefined);
+  const rows = useMemo(
+    () =>
+      pageRows.filter((d) => {
+        const own = d.studentId ? ownBalances[d.studentId] : undefined;
+        if (own !== undefined && own >= 0) return false;
+        const debt = own !== undefined ? -own : listedDebtOf(d);
+        return withinDebtRange(debt, applied.debtFrom, applied.debtTo);
+      }),
+    [pageRows, ownBalances, applied.debtFrom, applied.debtTo]
+  );
+  // The total of what the filters let through: the list's own figures, or - when every
+  // debtor fits on this page and all their balances have arrived - the real sum.
+  const allOwnLoaded = pageRows.length > 0 && pageRows.every((d) => !d.studentId || ownBalances[d.studentId] !== undefined);
   const filteredTotalDebt =
-    allOwnLoaded && rawRows.length === total ? rows.reduce((sum, d) => sum + debtOf(d), 0) : totalData?.total ?? 0;
+    allOwnLoaded && pageRows.length === total
+      ? rows.reduce((sum, d) => sum + debtOf(d), 0)
+      : filteredRows.reduce((sum, d) => sum + listedDebtOf(d), 0);
+
+  // Excel is generated by the backend from the filters it knows (search, dates, branch);
+  // when the group, debt amount or search-by filters applied on this side leave rows out,
+  // the file would contain rows that are not on screen, so the export is refused instead.
+  // (Status is not counted: the file lists whoever the backend lists, archived or not.)
+  const exportBlocked = useMemo(
+    () => filterDebtors(allRows, { ...applied, status: "all" }).length !== allRows.length,
+    [allRows, applied]
+  );
 
   const handleExportExcel = async () => {
     try {
-      // The export always covers every matching row, not just the page on screen
-      // (queryArgs carries the current page/limit for the on-screen table).
-      const blob = await fetchDebtorsExcel({ ...queryArgs, page: 1, limit: 3000 }).unwrap();
+      // The export always covers every matching row, not just the page on screen.
+      const blob = await fetchDebtorsExcel({ ...serverArgs, page: 1, limit: 3000 }).unwrap();
       downloadExcelBlob(blob, "debtors", branchLabel);
     } catch {
       toast.error(t("finance.debtors.exportError"));
@@ -162,11 +172,24 @@ export const Debtors = () => {
   };
 
   const applyFilters = () => {
-    setApplied((prev) => ({ ...prev, search: draftSearch, startDate: draftStartDate, endDate: draftEndDate, page: 1 }));
+    // "From" above "to" is the same range the wrong way round: put it right in the form too.
+    const next = orderedDebtRange(draft);
+    setDraft(next);
+    setApplied(next);
+    setPage(1);
   };
 
-  const changePageSize = (limit: number) => setApplied((prev) => ({ ...prev, limit, page: 1 }));
-  const goToPage = (page: number) => setApplied((prev) => ({ ...prev, page }));
+  const resetFilters = () => {
+    setDraft(EMPTY_FILTERS);
+    setApplied(EMPTY_FILTERS);
+    setPage(1);
+  };
+
+  const changePageSize = (size: number) => {
+    setLimit(size);
+    setPage(1);
+  };
+  const goToPage = (next: number) => setPage(next);
 
   const allChecked = rows.length > 0 && rows.every((d) => selected.includes(d.id));
   const toggleAll = () => {
@@ -203,6 +226,7 @@ export const Debtors = () => {
     if (studentId) navigate(`/students/${studentId}`);
   };
 
+  const labelCls = "text-xs text-gray-500 dark:text-gray-400 mb-1 block";
   const inputCls =
     "border border-gray-300 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-[var(--color-surface)] text-gray-800 dark:text-gray-200 focus:outline-none focus:border-blue-400 w-full";
 
@@ -214,9 +238,9 @@ export const Debtors = () => {
           <h1 className="text-2xl font-semibold text-gray-800 dark:text-gray-100">{t("finance.debtors.title")}</h1>
           <span className="text-sm text-gray-500 dark:text-gray-400">{isLoading ? "…" : t("finance.debtors.quantity", { count: total })}</span>
         </div>
-        <Tooltip title={t("finance.debtors.exportExcel")} placement="top" arrow>
+        <Tooltip title={exportBlocked ? t("finance.debtors.exportFilteredHint") : t("finance.debtors.exportExcel")} placement="top" arrow>
           <span>
-            <IconButton size="small" onClick={handleExportExcel} disabled={isExporting}>
+            <IconButton size="small" onClick={handleExportExcel} disabled={isExporting || exportBlocked}>
               {isExporting ? <CircularProgress size={16} /> : <FiDownload />}
             </IconButton>
           </span>
@@ -229,41 +253,111 @@ export const Debtors = () => {
         <div className="flex items-center gap-2">
           <div className="w-1 h-7 bg-blue-500 rounded-full mr-1" />
           <span className="text-gray-700 dark:text-gray-200 font-medium">
-            {t("finance.debtors.summary.total")} {isTotalFetching ? "…" : formatUZS(filteredTotalDebt)}
+            {t("finance.debtors.summary.total")} {isLoading ? "…" : formatUZS(filteredTotalDebt)}
           </span>
         </div>
         <BsCashStack className="text-blue-400 text-2xl" />
       </div>
 
-      {/* Filter panel — only fields GET /finance/debtors actually accepts */}
-      <div className="bg-white dark:bg-[var(--color-surface)] border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-4 mb-4 shadow-sm">
-        <div className="flex items-end gap-3 flex-wrap">
-          <div className="flex-1 min-w-[180px]">
-            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">{t("finance.debtors.filters.search")}</label>
-            <input
-              type="text"
-              className={inputCls}
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              placeholder={t("finance.debtors.filters.searchPlaceholder")}
-            />
+      {/* Filter panel: the search text, dates and branch go to GET /finance/debtors; which
+          field the text is looked for in, status, group and debt amount narrow the complete
+          list on this side (see clientFilters.ts). Submitted with the button or Enter. */}
+      {showFilters && (
+        <form
+          onSubmit={(e) => { e.preventDefault(); applyFilters(); }}
+          className="bg-white dark:bg-[var(--color-surface)] border border-gray-200 dark:border-gray-700 rounded-lg px-5 py-4 mb-4 shadow-sm"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 items-end gap-x-4 gap-y-3">
+            <div className="min-w-0 lg:col-span-4">
+              <label className={labelCls}>{t("finance.debtors.filters.search")}</label>
+              <div className="flex">
+                <select
+                  aria-label={t("finance.debtors.filters.searchBy")}
+                  className={`${inputCls} !w-[150px] shrink-0 !rounded-r-none cursor-pointer`}
+                  value={draft.searchBy}
+                  onChange={(e) => setField("searchBy", e.target.value as DebtorSearchBy)}
+                >
+                  <option value="both">{t("finance.debtors.filters.searchByBoth")}</option>
+                  <option value="name">{t("finance.debtors.filters.searchByName")}</option>
+                  <option value="phone">{t("finance.debtors.filters.searchByPhone")}</option>
+                </select>
+                <input
+                  type="text"
+                  className={`${inputCls} min-w-0 !rounded-l-none border-l-0`}
+                  value={draft.search}
+                  onChange={(e) => setField("search", e.target.value)}
+                  placeholder={t("finance.debtors.filters.searchPlaceholder")}
+                />
+              </div>
+            </div>
+            <div className="min-w-0 lg:col-span-2">
+              <label className={labelCls}>{t("finance.debtors.filters.status")}</label>
+              <select
+                className={`${inputCls} cursor-pointer`}
+                value={draft.status}
+                onChange={(e) => setField("status", e.target.value as DebtorStatusFilter)}
+              >
+                <option value="active">{t("finance.debtors.filters.statusActive")}</option>
+                <option value="archived">{t("finance.debtors.filters.statusArchived")}</option>
+                <option value="all">{t("finance.debtors.filters.statusAll")}</option>
+              </select>
+            </div>
+            <div className="min-w-0 lg:col-span-2">
+              <label className={labelCls}>{t("finance.debtors.filters.group")}</label>
+              <select
+                className={`${inputCls} cursor-pointer`}
+                value={draft.groupId}
+                onChange={(e) => setField("groupId", e.target.value)}
+              >
+                <option value="">{t("finance.debtors.filters.allGroups")}</option>
+                {groupOptions.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </div>
+            <div className="min-w-0 lg:col-span-2">
+              <label className={labelCls}>{t("finance.debtors.filters.debtAmountFrom")}</label>
+              <MoneyInput
+                className={inputCls}
+                value={draft.debtFrom}
+                onChange={(v) => setField("debtFrom", v)}
+                placeholder={t("finance.debtors.filters.amountPlaceholder")}
+              />
+            </div>
+            <div className="min-w-0 lg:col-span-2">
+              <label className={labelCls}>{t("finance.debtors.filters.debtAmountTo")}</label>
+              <MoneyInput
+                className={inputCls}
+                value={draft.debtTo}
+                onChange={(v) => setField("debtTo", v)}
+                placeholder={t("finance.debtors.filters.amountPlaceholder")}
+              />
+            </div>
+
+            <div className="min-w-0 lg:col-span-2">
+              <label className={labelCls}>{t("finance.debtors.filters.dateFrom")}</label>
+              <DatePickerField value={draft.startDate} onChange={(v) => setField("startDate", v)} placeholder={t("finance.debtors.filters.noDateSelected")} />
+            </div>
+            <div className="min-w-0 lg:col-span-2">
+              <label className={labelCls}>{t("finance.debtors.filters.dateTo")}</label>
+              <DatePickerField value={draft.endDate} onChange={(v) => setField("endDate", v)} placeholder={t("finance.debtors.filters.noDateSelected")} />
+            </div>
+            <div className="flex items-center gap-3 lg:col-span-4">
+              <button
+                type="submit"
+                className="bg-blue-700 hover:bg-blue-800 text-white rounded-full px-6 py-1.5 text-sm font-medium transition-colors"
+              >
+                {t("finance.debtors.filters.filter")}
+              </button>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="rounded px-2 py-1.5 text-sm text-gray-500 dark:text-gray-400 transition-colors hover:text-gray-800 dark:hover:text-gray-100"
+              >
+                {t("finance.debtors.filters.reset")}
+              </button>
+            </div>
           </div>
-          <div>
-            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">{t("finance.debtors.filters.dateFrom")}</label>
-            <DatePickerField value={draftStartDate} onChange={setDraftStartDate} />
-          </div>
-          <div>
-            <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">{t("finance.debtors.filters.dateTo")}</label>
-            <DatePickerField value={draftEndDate} onChange={setDraftEndDate} />
-          </div>
-          <button
-            onClick={applyFilters}
-            className="bg-blue-700 hover:bg-blue-800 text-white rounded-full px-6 py-1.5 text-sm font-medium transition-colors"
-          >
-            {t("finance.debtors.filters.filter")}
-          </button>
-        </div>
-      </div>
+        </form>
+      )}
 
       {/* Table toolbar */}
       <div className="flex items-center justify-between mb-2">
@@ -271,12 +365,21 @@ export const Debtors = () => {
           <span className="text-sm text-gray-500 dark:text-gray-400">{t("finance.debtors.table.rowsPerPage")}</span>
           <select
             className="border border-gray-300 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-[var(--color-surface)] text-gray-800 dark:text-gray-200 focus:outline-none"
-            value={applied.limit}
+            value={limit}
             onChange={(e) => changePageSize(Number(e.target.value))}
           >
             {PAGE_SIZE_OPTIONS.map((n) => <option key={n}>{n}</option>)}
           </select>
         </div>
+        {/* Shows / hides the filters above (shown by default). */}
+        <button
+          type="button"
+          onClick={() => setShowFilters((v) => !v)}
+          aria-expanded={showFilters}
+          className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[var(--color-surface)] px-4 text-[13px] text-gray-700 dark:text-gray-200 shadow-sm transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
+        >
+          <FiSliders size={14} /> {t("finance.debtors.table.filtersButton")}
+        </button>
       </div>
 
       {/* Table */}
@@ -347,7 +450,7 @@ export const Debtors = () => {
                       className="rounded accent-blue-600"
                     />
                   </td>
-                  <td className="px-3 py-3 text-gray-500 dark:text-gray-400 text-xs">{(applied.page - 1) * applied.limit + i + 1}.</td>
+                  <td className="px-3 py-3 text-gray-500 dark:text-gray-400 text-xs">{(currentPage - 1) * limit + i + 1}.</td>
                   <td className="px-3 py-3 font-medium text-gray-800 dark:text-gray-100 whitespace-nowrap">{d.name || "—"}</td>
                   <td className="px-3 py-3 text-gray-600 dark:text-gray-300 whitespace-nowrap">{d.phone || "—"}</td>
                   <td className="px-3 py-3 text-gray-700 dark:text-gray-200 whitespace-nowrap">{formatUZS(debtOf(d))}</td>
@@ -382,23 +485,23 @@ export const Debtors = () => {
       {!isLoading && !isError && total > 0 && (
         <div className="flex items-center justify-between mt-4">
           <span className="text-sm text-gray-500 dark:text-gray-400">
-            {(applied.page - 1) * applied.limit + 1}–{Math.min(applied.page * applied.limit, total)} {t("finance.debtors.pagination.of")} {total}
+            {(currentPage - 1) * limit + 1}–{Math.min(currentPage * limit, total)} {t("finance.debtors.pagination.of")} {total}
           </span>
           <div className="flex items-center gap-1">
-            <button onClick={() => goToPage(1)} disabled={applied.page === 1}
+            <button onClick={() => goToPage(1)} disabled={currentPage === 1}
               className="px-2 py-1 rounded text-sm border border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--color-surface)] text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">«</button>
-            <button onClick={() => goToPage(Math.max(1, applied.page - 1))} disabled={applied.page === 1}
+            <button onClick={() => goToPage(Math.max(1, currentPage - 1))} disabled={currentPage === 1}
               className="px-3 py-1 rounded text-sm border border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--color-surface)] text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">‹</button>
             {Array.from({ length: Math.min(5, totalPages) }, (_, idx) => {
               let p: number;
               if (totalPages <= 5) p = idx + 1;
-              else if (applied.page <= 3) p = idx + 1;
-              else if (applied.page >= totalPages - 2) p = totalPages - 4 + idx;
-              else p = applied.page - 2 + idx;
+              else if (currentPage <= 3) p = idx + 1;
+              else if (currentPage >= totalPages - 2) p = totalPages - 4 + idx;
+              else p = currentPage - 2 + idx;
               return (
                 <button key={p} onClick={() => goToPage(p)}
                   className={`px-3 py-1 rounded text-sm border transition-colors ${
-                    applied.page === p
+                    currentPage === p
                       ? "bg-blue-700 border-blue-700 text-white"
                       : "border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--color-surface)] text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                   }`}>
@@ -406,9 +509,9 @@ export const Debtors = () => {
                 </button>
               );
             })}
-            <button onClick={() => goToPage(Math.min(totalPages, applied.page + 1))} disabled={applied.page === totalPages}
+            <button onClick={() => goToPage(Math.min(totalPages, currentPage + 1))} disabled={currentPage === totalPages}
               className="px-3 py-1 rounded text-sm border border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--color-surface)] text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">›</button>
-            <button onClick={() => goToPage(totalPages)} disabled={applied.page === totalPages}
+            <button onClick={() => goToPage(totalPages)} disabled={currentPage === totalPages}
               className="px-2 py-1 rounded text-sm border border-gray-300 dark:border-gray-700 bg-white dark:bg-[var(--color-surface)] text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">»</button>
           </div>
         </div>

@@ -115,6 +115,7 @@
     "errors": {
       "student": "Foydalanuvchini tanlang",
       "branch": "Filial tanlanmagan — avval uni yuqoridagi paneldan tanlang",
+      "group": "O'quvchi bir nechta guruhda o'qiydi — to'lov qaysi guruh uchun ekanini tanlang",
       "amount": "To'g'ri summa kiriting",
       "paymentMethodId": "To'lov usulini tanlang",
       "save": "To'lovni saqlashda xatolik yuz berdi"

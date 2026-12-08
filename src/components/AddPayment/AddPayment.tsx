@@ -185,6 +185,14 @@ export const AddPayment = ({ open, onClose, initialStudentId, initialStudentName
 
     if (!studentId) { setError(t("addPayment.errors.student")); return; }
     if (!effectiveBranchId) { setError(t("addPayment.errors.branch")); return; }
+    // A student in two or more groups: a new payment must say which group it is
+    // for. Left out, the backend cannot tell where to credit it - the group stays
+    // in debt (a red dot on the group page) while the balance is positive. With a
+    // single group it is preselected; editing a payment keeps what it had.
+    if (!isEditing && groupOptions.length > 1 && !groupOptions.some((o) => o.id === selectedGroupId)) {
+      setError(t("addPayment.errors.group"));
+      return;
+    }
     if (!amount || Number(amount) <= 0) { setError(t("addPayment.errors.amount")); return; }
     if (!paymentMethodId.trim()) { setError(t("addPayment.errors.paymentMethodId")); return; }
 

@@ -85,6 +85,7 @@ import { transferEndDate } from "../../utils/transferDates";
 import { attendanceStartDay } from "../../utils/attendanceDates";
 import { readGroupDebtor } from "../../utils/groupDebt";
 import { useStudentBalances } from "../../hooks/useStudentBalances";
+import { classifyBalance } from "../../utils/balance";
 import { useArchiveStudent } from "../../hooks/useArchiveStudent";
 import { useAllStudentGroups } from "../../hooks/useAllStudentGroups";
 
@@ -421,11 +422,24 @@ export const SingleGroup = () => {
     rosterIds.filter((rid) => !(allStudentsData?.data ?? []).some((s) => s.id === rid)),
     !allStudentsData,
   );
+  // The backend's per-group verdict can say "owes" for a student whose account is
+  // in credit - a payment recorded without (or against another) group leaves THIS
+  // group's own books open while the student's balance, the figure the profile and
+  // the hover card show, is positive (+801 154 UZS and still a red dot). So each
+  // member flagged as a debtor has the balance read as well (GET /students/{id},
+  // through the shared cache - a handful of rows, not the whole roster), and the
+  // dot goes red only if that balance is not settled (see combinedStudents).
+  const flaggedDebtorIds = useMemo(
+    () => [...students, ...extraStudents].filter((s) => s.debtor === true).map((s) => s.realId).filter(Boolean),
+    [students, extraStudents]
+  );
+  const flaggedBalances = useStudentBalances(flaggedDebtorIds, !groupDetailData);
   const balanceByStudentId = useMemo(() => {
     const map = new Map((allStudentsData?.data ?? []).map((s) => [s.id, s.balance]));
+    Object.entries(flaggedBalances).forEach(([sid, bal]) => map.set(sid, bal));
     Object.entries(ownBalances).forEach(([sid, bal]) => map.set(sid, bal));
     return map;
-  }, [allStudentsData, ownBalances]);
+  }, [allStudentsData, ownBalances, flaggedBalances]);
 
   // Overlays each student's real membership status/id (from
   // membershipByStudentId) on top of the neutral GroupDetail-derived
@@ -456,6 +470,10 @@ export const SingleGroup = () => {
         }),
         ...(!membership && removedIds.has(s.realId) && groupStatusFlags("INACTIVE")),
         ...(realBalance !== undefined && { balance: realBalance }),
+        // A student whose balance is 0 or in credit is not a debtor, whatever
+        // the group-level flag says. Only a balance that is really known counts -
+        // until it arrives the backend's verdict stands.
+        ...(s.debtor && realBalance !== undefined && classifyBalance(realBalance) !== "debtor" && { debtor: false }),
       };
     });
   }, [students, extraStudents, archivedStudents, membershipByStudentId, balanceByStudentId, branchMovedIds, removedIds]);

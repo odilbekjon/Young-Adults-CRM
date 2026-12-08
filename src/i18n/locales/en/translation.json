@@ -115,6 +115,7 @@
     "errors": {
       "student": "Select a user",
       "branch": "No branch selected — pick one from the header first",
+      "group": "This student is in several groups — select the group this payment is for",
       "amount": "Enter a valid amount",
       "paymentMethodId": "Select a payment method",
       "save": "Failed to save the payment"

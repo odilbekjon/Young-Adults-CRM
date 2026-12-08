@@ -61,7 +61,7 @@ export const StudentHoverCard = ({
   if (!student || !anchorEl) return null;
 
   const balanceColor = BALANCE_STATUS_COLOR[classifyBalance(student.balance)];
-  const isDebtor = student.balance !== undefined && student.balance < 0;
+  const isDebtor = student.balance !== undefined && classifyBalance(student.balance) === "debtor";
   // Real account status (ACTIVE/INACTIVE/FROZEN/DEBTOR) once GET
   // /students/{id} resolves — a DEBTOR is still "active" (matches the
   // reference design: a debtor gets a separate red Debtor badge, not a

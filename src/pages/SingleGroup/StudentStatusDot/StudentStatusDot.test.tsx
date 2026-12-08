@@ -25,6 +25,11 @@ describe("StudentStatusDot", () => {
     expect(dotOf({ active: false, balance: -250000 }).backgroundColor).toBe(RED);
   });
 
+  it("is not red for a balance that rounds to 0 sums (a backend fraction is no debt)", () => {
+    expect(dotOf({ active: true, balance: -0.3 }).backgroundColor).toBe(GREEN);
+    expect(dotOf({ active: true, balance: -0.6 }).backgroundColor).toBe(RED); // rounds to -1 sum
+  });
+
   it("is an empty slot for a frozen or trial student who is not in debt", () => {
     expect(isEmptySlot(dotOf({ active: false }))).toBe(true);
     expect(isEmptySlot(dotOf({ active: false, balance: 0 }))).toBe(true);

@@ -157,6 +157,100 @@ describe("AddPayment: the amount field", () => {
   });
 });
 
+// Which group a payment is for: it goes to the backend as `groupId`, and a student
+// in two groups must pick one (a payment with no group leaves the group in debt
+// while the student's balance is positive).
+const answerWithGroups = (groups: Array<{ id: string; name: string }>) => (request: SentRequest) => {
+  if (request.url.includes("/students/s1/groups")) {
+    return jsonResponse({ success: true, data: groups.map((g) => ({ ...g, status: "ACTIVE" })) });
+  }
+  return answer(request);
+};
+const TWO_GROUPS = [{ id: "g1", name: "Deep Science" }, { id: "g2", name: "IELTS Basic" }];
+const sentField = async (request: SentRequest, name: string) =>
+  (await readFormData(request)).find(([field]) => field === name)?.[1];
+
+describe("AddPayment: the group a payment is for", () => {
+  it("sends the student's only group without asking", async () => {
+    const { requests } = stubFetch(answerWithGroups([TWO_GROUPS[0]]));
+    renderDrawer();
+    await screen.findByText("Deep Science");
+    await pickMethod();
+    typeAmount("300000");
+
+    submit();
+
+    await waitFor(() => expect(writes(requests)).toHaveLength(1));
+    expect(await sentField(writes(requests)[0], "groupId")).toBe("g1");
+  });
+
+  it("sends the group the payment was opened from (the group page)", async () => {
+    const { requests } = stubFetch(answerWithGroups(TWO_GROUPS));
+    renderDrawer({ groupId: "g2", groupName: "IELTS Basic" });
+    await screen.findAllByText("IELTS Basic");
+    await pickMethod();
+    typeAmount("300000");
+
+    submit();
+
+    await waitFor(() => expect(writes(requests)).toHaveLength(1));
+    expect(await sentField(writes(requests)[0], "groupId")).toBe("g2");
+  });
+
+  it("a student in two groups cannot be paid for without choosing the group - nothing is sent", async () => {
+    const { requests } = stubFetch(answerWithGroups(TWO_GROUPS));
+    renderDrawer();
+    await screen.findByText("Deep Science");
+    await screen.findByText("IELTS Basic");
+    await pickMethod();
+    typeAmount("300000");
+
+    submit();
+
+    expect(await screen.findByText(/in several groups/i)).toBeTruthy();
+    expect(writes(requests)).toHaveLength(0);
+  });
+
+  it("once a group is chosen the payment goes out with that group's id", async () => {
+    const { requests } = stubFetch(answerWithGroups(TWO_GROUPS));
+    renderDrawer();
+    fireEvent.click(await screen.findByText("IELTS Basic"));
+    await pickMethod();
+    typeAmount("300000");
+
+    submit();
+
+    await waitFor(() => expect(writes(requests)).toHaveLength(1));
+    expect(await sentField(writes(requests)[0], "groupId")).toBe("g2");
+  });
+
+  it("un-choosing the group brings the requirement back", async () => {
+    const { requests } = stubFetch(answerWithGroups(TWO_GROUPS));
+    renderDrawer();
+    const card = await screen.findByText("IELTS Basic");
+    fireEvent.click(card); // pick it ...
+    fireEvent.click(card); // ... and click it again: cleared
+    await pickMethod();
+    typeAmount("300000");
+
+    submit();
+
+    expect(await screen.findByText(/in several groups/i)).toBeTruthy();
+    expect(writes(requests)).toHaveLength(0);
+  });
+
+  it("editing a payment never demands a group (it keeps the one it had)", async () => {
+    const { requests } = stubFetch(answerWithGroups(TWO_GROUPS));
+    renderDrawer({ editPayment: editTarget({ groupId: null }), lockedStudent: undefined });
+    await screen.findByText("IELTS Basic");
+
+    submit();
+
+    await waitFor(() => expect(writes(requests)).toHaveLength(1));
+    expect(writes(requests)[0].method).toBe("PATCH");
+  });
+});
+
 describe("AddPayment: editing a payment", () => {
   it("prefills the stored amount grouped", () => {
     stubFetch(answer);

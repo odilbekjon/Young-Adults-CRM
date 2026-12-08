@@ -1,4 +1,5 @@
 import { Box } from "@mui/material";
+import { classifyBalance } from "../../../utils/balance";
 
 // Roster status marker shared by the student list and the Attendance table:
 // red for a debtor, green for an active member. Frozen and archived students
@@ -18,7 +19,8 @@ export const StudentStatusDot = ({
   balance?: number;
   debtor?: boolean;
 }) => {
-  const isDebtor = !archived && (debtor ?? (balance ?? 0) < 0);
+  // A balance that rounds to 0 sums is settled - a backend fraction (-0.3) is no debt.
+  const isDebtor = !archived && (debtor ?? classifyBalance(balance) === "debtor");
   const hasDot = !archived && (active || isDebtor);
   return (
     <Box

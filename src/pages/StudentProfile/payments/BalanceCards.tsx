@@ -4,6 +4,7 @@ import { FiPrinter } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import type { StudentFinanceHistoryEntry, StudentPaymentsSummary } from "../../../app/api/studentsApi/types";
 import { formatUzs } from "../../../components/PaymentReceiptModal/format";
+import { wholeSums } from "../../../utils/balance";
 import { sectionTitleStyle } from "./styles";
 
 /* ─── OUTSTANDING BALANCE ────────────────────────────── */
@@ -23,8 +24,11 @@ export const OutstandingBalanceCard = ({
   const { t } = useTranslation();
   if (isLoading) return null;
 
-  const isDebt = balance < 0;
-  const isCredit = balance > 0;
+  // A balance that rounds to 0 sums is "Fully paid" - the backend's fractions
+  // (-0.3) must not turn a paid student into a red debtor (see wholeSums).
+  const sums = wholeSums(balance);
+  const isDebt = sums < 0;
+  const isCredit = sums > 0;
   const hasBreakdown = summary && (summary.totalCharged > 0 || summary.totalPaid > 0);
   const tone = isDebt ? "var(--color-danger, #ef4444)" : "var(--color-success, #16a34a)";
 
@@ -54,7 +58,7 @@ export const OutstandingBalanceCard = ({
                 : t("studentPayments.fullyPaid", "Fully paid")}
           </div>
           <div style={{ fontSize: 22, fontWeight: 700, color: tone, marginTop: 4 }}>
-            {formatUzs(Math.abs(balance))}
+            {formatUzs(Math.abs(sums))}
           </div>
           {hasBreakdown && (
             <div style={{ fontSize: 12, color: "var(--color-text-secondary)", marginTop: 6 }}>
@@ -98,7 +102,11 @@ const TONES: Record<Tone, { border: string; text: string }> = {
   yellow: { border: "var(--color-warning, #f59e0b)", text: "var(--color-warning, #f59e0b)" },
 };
 
-const toneOf = (amount: number): Tone => (amount === 0 ? "yellow" : amount < 0 ? "red" : "green");
+// Same rule as the balance above: what rounds to 0 sums is yellow, not red.
+const toneOf = (amount: number): Tone => {
+  const sums = wholeSums(amount);
+  return sums === 0 ? "yellow" : sums < 0 ? "red" : "green";
+};
 
 const MONTH_RE = /^(\d{4})-(\d{1,2})/;
 
@@ -124,7 +132,7 @@ export const MonthlyBalance = ({
     return ordered.map((r, i) => ({
       key: `${r.month}-${i}`,
       label: monthLabel(r.month),
-      amount: r.monthBalance,
+      amount: wholeSums(r.monthBalance),
       tone: toneOf(r.monthBalance),
       title: `${t("studentPayments.charged", "Charged")}: ${formatUzs(r.totalDebt)} · ${t("studentPayments.paid", "Paid")}: ${formatUzs(r.totalPaid)}`,
     }));

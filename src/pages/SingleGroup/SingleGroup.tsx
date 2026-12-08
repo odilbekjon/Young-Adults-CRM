@@ -49,7 +49,7 @@ import { useTeacherOptions } from "../../hooks/useTeacherOptions";
 import { useActiveGroups } from "../../hooks/useActiveGroups";
 import { useReasonsSelectQuery } from "../../app/api/reasonsApi";
 import { useToast } from "../../Context/ToastContext";
-import { extractApiError, formatTrainingDate, formatPhone, downloadExcelBlob, branchIdOf } from "../../utils";
+import { extractApiError, formatTrainingDate, formatPhone, downloadExcelBlob, branchIdOf, compareNames } from "../../utils";
 import { useAccessibleBranches } from "../../hooks/useAccessibleBranches";
 import { formatDate } from "../../constants/FlatStudents";
 
@@ -485,10 +485,12 @@ export const SingleGroup = () => {
       return m?.joinedAt ?? m?.createdAt ?? "";
     };
     return [...visibleStudents].sort((a, b) => {
-      if (sortBy === "za") return b.name.localeCompare(a.name);
+      // compareNames, not a bare localeCompare: a name typed with a space in front
+      // (" Aziz") or in another case must not jump out of its A->Z place.
+      if (sortBy === "za") return compareNames(b.name, a.name);
       if (sortBy === "newest") return joinedTimeOf(b.realId).localeCompare(joinedTimeOf(a.realId));
       if (sortBy === "oldest") return joinedTimeOf(a.realId).localeCompare(joinedTimeOf(b.realId));
-      return a.name.localeCompare(b.name);
+      return compareNames(a.name, b.name);
     });
   }, [visibleStudents, sortBy, membershipByStudentId]);
 

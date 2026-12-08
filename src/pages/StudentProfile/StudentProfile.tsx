@@ -19,6 +19,7 @@ import { FlatStudent, mapApiStudentToFlat, formatDate, formatLongDate } from "..
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { decimalToNumber } from "../../utils/decimal";
+import { wholeSums } from "../../utils/balance";
 import { useArchiveStudent } from "../../hooks/useArchiveStudent";
 import {
   useStudentByIdQuery,
@@ -69,23 +70,28 @@ const isLiveMembershipStatus = (status: string) => status !== "INACTIVE" && stat
 const TABS = ["Groups", "Comments", "Attendance", "SMS", "History", "Lead history"];
 
 /* ─── BALANCE BADGE ──────────────────────────────────── */
-const BalanceBadge = ({ amount }: { amount: number }) => (
-  <span
-    style={{
-      display: "inline-flex",
-      alignItems: "center",
-      padding: "4px 14px",
-      borderRadius: 8,
-      fontSize: 13,
-      fontWeight: 600,
-      color: "white",
-      background: amount < 0 ? "#ef4444" : amount === 0 ? "#6b7280" : "#16a34a",
-    }}
-  >
-    {amount > 0 ? "+" : ""}
-    {amount.toLocaleString("ru-RU")} UZS
-  </span>
-);
+// The colour follows the figure on screen: a balance that rounds to 0 sums is
+// grey "0 UZS", never a red debt (see wholeSums).
+export const BalanceBadge = ({ amount: rawAmount }: { amount: number }) => {
+  const amount = wholeSums(rawAmount);
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        padding: "4px 14px",
+        borderRadius: 8,
+        fontSize: 13,
+        fontWeight: 600,
+        color: "white",
+        background: amount < 0 ? "#ef4444" : amount === 0 ? "#6b7280" : "#16a34a",
+      }}
+    >
+      {amount > 0 ? "+" : ""}
+      {amount.toLocaleString("ru-RU")} UZS
+    </span>
+  );
+};
 
 /* ─── EDIT STUDENT DRAWER ────────────────────────────── */
 const EditStudentDrawer = ({

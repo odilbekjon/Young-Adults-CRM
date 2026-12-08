@@ -71,6 +71,54 @@ beforeEach(() => {
   store.dispatch(baseApi.util.resetApiState());
 });
 
+describe("TeacherGroupDetail roster order (TEACHER session)", () => {
+  // The names as they come from the server (by joining order), not A -> Z, one typed
+  // with a space in front and one in lower case.
+  const unordered = [
+    { id: "a", name: "Zafar Olimov", phone: "+998901110001", studentGroupStatus: "ACTIVE" },
+    { id: "b", name: "  Anvar Karimov", phone: "+998901110002", studentGroupStatus: "ACTIVE" },
+    { id: "c", name: "malika Yusupova", phone: "+998901110003", studentGroupStatus: "ACTIVE" },
+    { id: "d", name: "Bobur Aliyev", phone: "+998901110004", studentGroupStatus: "ACTIVE" },
+  ];
+  const expected = ["Anvar Karimov", "Bobur Aliyev", "malika Yusupova", "Zafar Olimov"];
+
+  it("lists the roster A to Z whatever order the server sends", async () => {
+    stubFetch((request) => answer(request, unordered));
+    renderWithStore(
+      <ToastProvider>
+        <MemoryRouter initialEntries={["/groups/g1"]}>
+          <Routes><Route path="/groups/:id" element={<TeacherGroupDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+    await screen.findAllByText("Zafar Olimov");
+
+    const rosterNames = Array.from(document.querySelectorAll("li"))
+      .map((li) => li.textContent ?? "")
+      .map((text) => expected.find((name) => text.includes(name.trim())))
+      .filter(Boolean);
+    expect(rosterNames).toEqual(expected);
+  });
+
+  it("numbers the attendance rows in the same A to Z order", async () => {
+    stubFetch((request) => answer(request, unordered));
+    renderWithStore(
+      <ToastProvider>
+        <MemoryRouter initialEntries={["/groups/g1"]}>
+          <Routes><Route path="/groups/:id" element={<TeacherGroupDetail />} /></Routes>
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+    await screen.findAllByText("Zafar Olimov");
+
+    await waitFor(() => expect(document.querySelectorAll("tr").length).toBeGreaterThan(0));
+    const attendanceNames = Array.from(document.querySelectorAll("tr"))
+      .map((tr) => expected.find((name) => (tr.textContent ?? "").includes(name.trim())))
+      .filter(Boolean);
+    expect(attendanceNames).toEqual(expected);
+  });
+});
+
 describe("TeacherGroupDetail roster (TEACHER session)", () => {
   it("shows a red dot for a student in debt and a green one for a student who is fine", async () => {
     await renderPage();

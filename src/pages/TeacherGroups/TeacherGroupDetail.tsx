@@ -30,6 +30,7 @@ import {
 } from "../../app/api/teacherPortalApi";
 import type { TeacherPortalGroupStudent } from "../../app/api/teacherPortalApi/types";
 import { formatTrainingDate } from "../../utils/formatTrainingDate";
+import { sortByName } from "../../utils/compareNames";
 import { attendanceStartDay } from "../../utils/attendanceDates";
 import { useAuth } from "../../hooks/useAuth";
 import { StudentStatusDot, GROUP_STATUS_STYLE, toGroupStatus } from "../SingleGroup/StudentStatusDot";
@@ -140,8 +141,12 @@ export const TeacherGroupDetail = () => {
   // the group payload (if any) is only used when that request itself failed.
   // Members who left the group (INACTIVE/DELETED) are already dropped by the
   // API layer, so neither the roster nor the attendance grid ever lists them.
+  // The endpoint lists members in the order the server happens to store them (by when
+  // they joined, or by id), which is not A->Z - so the roster, and with it the
+  // attendance and grade grids built from it, is put in name order here, like the
+  // admin group page does.
   const students = useMemo(
-    () => (rosterData ?? (rosterError ? group?.students : undefined) ?? []).filter((s) => s.id && s.name),
+    () => sortByName((rosterData ?? (rosterError ? group?.students : undefined) ?? []).filter((s) => s.id && s.name)),
     [rosterData, rosterError, group],
   );
   // The status dot is green only for a member who is billed (ACTIVE, or no

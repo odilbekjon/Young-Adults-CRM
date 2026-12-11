@@ -38,6 +38,7 @@ import {
 } from "./types";
 import type { PaymentRow } from "../financeApi/types";
 import { extractHistoryList, normalizeHistory } from "../groupsApi/groupsApi";
+import { readGroupDebtAmount } from "../../../utils/groupDebt";
 
 const asString = (raw: unknown): string | null => {
     if (raw === undefined || raw === null) return null;
@@ -526,7 +527,8 @@ export const studentsApi = baseApi.injectEndpoints({
                 url: `${PATHS.STUDENTS}/${id}/groups`,
                 method: "GET",
             }),
-            transformResponse: (response: StudentGroupMembershipsResponse) => response?.data ?? [],
+            transformResponse: (response: StudentGroupMembershipsResponse) =>
+                (Array.isArray(response?.data) ? response.data : []).map((m) => ({ ...m, debt: readGroupDebtAmount(m) })),
             providesTags: ["student", "studentGroup"],
         }),
         createStudent: builder.mutation<StudentResponse, CreateStudentRequest>({

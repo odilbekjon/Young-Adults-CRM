@@ -251,6 +251,70 @@ describe("AddPayment: the group a payment is for", () => {
   });
 });
 
+describe("AddPayment: what the student owes per group", () => {
+  const withDebts = (debts: Record<string, number | undefined>) =>
+    answerWithGroups(TWO_GROUPS.map((g) => ({ ...g, ...(debts[g.id] !== undefined && { debt: debts[g.id] }) })));
+
+  it("shows each group's own debt on its card", async () => {
+    stubFetch(withDebts({ g1: 450000, g2: 0 }));
+    renderDrawer();
+
+    expect(await screen.findByText(/Debt: 450\s000 UZS/)).toBeTruthy();
+    expect(screen.getByText("No debt")).toBeTruthy();
+  });
+
+  it("a fraction of a sum is no debt", async () => {
+    stubFetch(withDebts({ g1: 0.3, g2: 0 }));
+    renderDrawer();
+
+    await screen.findByText("Deep Science");
+    await waitFor(() => expect(screen.getAllByText("No debt")).toHaveLength(2));
+  });
+
+  it("shows no figure at all when the backend does not send one", async () => {
+    stubFetch(withDebts({}));
+    renderDrawer();
+
+    await screen.findByText("Deep Science");
+    expect(screen.queryByTestId("group-debt")).toBeNull();
+  });
+
+  it("the payment for the chosen group still goes out with that group's id", async () => {
+    const { requests } = stubFetch(withDebts({ g1: 450000, g2: 120000 }));
+    renderDrawer();
+    fireEvent.click(await screen.findByText(/Debt: 120\s000 UZS/));
+    await pickMethod();
+    typeAmount("120000");
+
+    submit();
+
+    await waitFor(() => expect(writes(requests)).toHaveLength(1));
+    expect(await sentField(writes(requests)[0], "groupId")).toBe("g2");
+  });
+});
+
+describe("AddPayment: the balance of a locked student", () => {
+  const balanceAnswer = (request: SentRequest) =>
+    /\/students\/s1$/.test(request.url)
+      ? jsonResponse({ success: true, data: { id: "s1", name: "Test Student", balance: 801154 } })
+      : answer(request);
+
+  it("is read from the student when the caller does not know it (never shown as a made-up 0)", async () => {
+    stubFetch(balanceAnswer);
+    renderDrawer();
+
+    expect(await screen.findByText(/801\s154 UZS/)).toBeTruthy();
+  });
+
+  it("is the caller's own figure when it knows it - no extra read", async () => {
+    const { requests } = stubFetch(balanceAnswer);
+    renderDrawer({ lockedStudent: { id: "s1", name: "Test Student", balance: -50000 } });
+
+    expect(await screen.findByText(/-50\s000 UZS/)).toBeTruthy();
+    expect(requests.some((r) => /\/students\/s1$/.test(r.url))).toBe(false);
+  });
+});
+
 describe("AddPayment: editing a payment", () => {
   it("prefills the stored amount grouped", () => {
     stubFetch(answer);

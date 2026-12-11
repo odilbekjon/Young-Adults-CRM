@@ -97,6 +97,8 @@
     "groupsError": "Failed to load the student's groups",
     "noGroups": "This student is not in any active group",
     "groupHint": "Select the group this payment is for",
+    "groupDebt": "Debt: {{amount}}",
+        "groupNoDebt": "No debt",
     "thisGroup": "This group",
     "customPrice": "Custom price",
     "groupStatus": { "ACTIVE": "Active", "PROBATION": "Trial", "FROZEN": "Frozen" },

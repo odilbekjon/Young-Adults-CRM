@@ -105,13 +105,14 @@ export const AddPayment = ({ open, onClose, initialStudentId, initialStudentName
   // A student known only by id (StudentProfile's preselect, or the student
   // of a payment being edited) has no phone / balance - read from the
   // student record. Search results already carry both, so those skip this.
+  // A locked student whose caller did not know the balance (the group page has only
+  // read it for some members) is read the same way - never shown as a made-up 0.
+  const knownBalance = isLocked ? lockedStudent?.balance : pickedStudent?.balance;
   const { data: studentDetail } = useStudentByIdQuery(studentId, {
-    skip: !open || !studentId || isLocked || pickedStudent?.balance !== undefined,
+    skip: !open || !studentId || knownBalance !== undefined,
   });
   const detailForStudent = studentDetail?.data?.id === studentId ? studentDetail.data : undefined;
-  const shownBalance = isLocked
-    ? lockedStudent?.balance
-    : pickedStudent?.balance ?? detailForStudent?.balance;
+  const shownBalance = knownBalance ?? detailForStudent?.balance;
   const pickedForField: SearchedStudent | null = pickedStudent && {
     ...pickedStudent,
     name: pickedStudent.name || detailForStudent?.name || "",
@@ -136,7 +137,7 @@ export const AddPayment = ({ open, onClose, initialStudentId, initialStudentName
       .filter((m) => LIVE_MEMBERSHIP_STATUSES.has(String(m.status).toUpperCase()))
       .map((m) => ({
         id: m.id, name: m.name, courseName: m.courseName,
-        status: String(m.status).toUpperCase(), customPrice: m.customPrice,
+        status: String(m.status).toUpperCase(), customPrice: m.customPrice, debt: m.debt,
       }));
     const preferredId = groupId || editPayment?.groupId || "";
     // The caller's own group stays selectable even if it isn't a live

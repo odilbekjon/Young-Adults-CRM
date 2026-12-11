@@ -14,6 +14,21 @@ import { decimalToNumber } from "./decimal";
 const FLAG_KEYS = ["buQarzmi", "hasDebt", "isDebtor", "isDebt"];
 const AMOUNT_KEYS = ["debt", "debtAmount", "groupDebt"];
 
+// How much a membership row says the student owes for its group (UZS, positive =
+// owes): the first of `debt` / `debtAmount` / `groupDebt` that holds a number, or
+// null when the row names none (an older backend) - callers then show no figure
+// rather than guess one.
+export const readGroupDebtAmount = (...sources: Array<object | null | undefined>): number | null => {
+  for (const row of sources) {
+    if (!row || typeof row !== "object") continue;
+    for (const key of AMOUNT_KEYS) {
+      const amount = decimalToNumber((row as Record<string, unknown>)[key]);
+      if (amount !== null) return amount;
+    }
+  }
+  return null;
+};
+
 export const readGroupDebtor = (...sources: Array<object | null | undefined>): boolean | null => {
   const rows = sources.filter((s): s is Record<string, unknown> => !!s && typeof s === "object");
   for (const row of rows) {

@@ -97,6 +97,8 @@
     "groupsError": "O'quvchining guruhlarini yuklab bo'lmadi",
     "noGroups": "O'quvchi hech qanday faol guruhda emas",
     "groupHint": "To'lov qaysi guruh uchun ekanini tanlang",
+    "groupDebt": "Qarz: {{amount}}",
+        "groupNoDebt": "Qarz yo'q",
     "thisGroup": "Ushbu guruh",
     "customPrice": "Maxsus narx",
     "groupStatus": { "ACTIVE": "Faol", "PROBATION": "Sinov", "FROZEN": "Muzlatilgan" },

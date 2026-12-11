@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readGroupDebtor } from "../groupDebt";
+import { readGroupDebtAmount, readGroupDebtor } from "../groupDebt";
 
 describe("readGroupDebtor", () => {
   it("reads buQarzmi and its aliases", () => {
@@ -34,5 +34,20 @@ describe("readGroupDebtor", () => {
   it("tries each source in order and takes the first that says anything", () => {
     expect(readGroupDebtor({ name: "row" }, { buQarzmi: true })).toBe(true);
     expect(readGroupDebtor({ buQarzmi: false }, { buQarzmi: true })).toBe(false);
+  });
+});
+
+describe("readGroupDebtAmount", () => {
+  it("reads the amount from debt / debtAmount / groupDebt (number, string or decimal.js object)", () => {
+    expect(readGroupDebtAmount({ debt: 400000 })).toBe(400000);
+    expect(readGroupDebtAmount({ debtAmount: "250000" })).toBe(250000);
+    expect(readGroupDebtAmount({ groupDebt: { s: 1, e: 5, d: [250000] } })).toBe(250000);
+    expect(readGroupDebtAmount({ debt: 0 })).toBe(0);
+  });
+
+  it("is null when the row names no amount - the account balance is not a group debt", () => {
+    expect(readGroupDebtAmount({ name: "Group", balance: -500000 })).toBeNull();
+    expect(readGroupDebtAmount({ buQarzmi: true })).toBeNull();
+    expect(readGroupDebtAmount(null, undefined)).toBeNull();
   });
 });

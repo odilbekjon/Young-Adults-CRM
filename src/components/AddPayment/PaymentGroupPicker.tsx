@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { MdRadioButtonChecked, MdRadioButtonUnchecked } from "react-icons/md";
 import { useGroupByIdQuery } from "../../app/api/groupsApi/groupsApi";
 import { sortByName } from "../../utils/compareNames";
+import { wholeSums } from "../../utils/balance";
 
 export interface PaymentGroupOption {
   id: string;
@@ -12,6 +13,9 @@ export interface PaymentGroupOption {
   // when it isn't plain ACTIVE.
   status?: string | null;
   customPrice?: number | null;
+  // What the student still owes for this group (UZS, positive = owes); absent when
+  // the backend does not say - then no figure is shown.
+  debt?: number | null;
 }
 
 // Course price arrives either as a plain number or as a serialized
@@ -57,6 +61,8 @@ const GroupCard = ({ option, selected, onSelect, disabled }: {
   const coursePrice = decimalToNumber(detail?.coursePrice);
   const hasCustom = option.customPrice != null && option.customPrice !== coursePrice;
   const showStatus = option.status && option.status !== "ACTIVE";
+  // The group's own debt, in whole sums (a fraction of a sum is no debt).
+  const debt = typeof option.debt === "number" ? wholeSums(option.debt) : null;
 
   return (
     <button
@@ -95,6 +101,17 @@ const GroupCard = ({ option, selected, onSelect, disabled }: {
         {(courseName || coursePrice != null) && (
           <div style={{ fontSize: 12, color: "var(--color-text-secondary, #6b7a8d)", marginTop: 2 }}>
             {[courseName, coursePrice != null ? money(coursePrice) : null].filter(Boolean).join(" · ")}
+          </div>
+        )}
+        {debt !== null && (
+          <div
+            data-testid="group-debt"
+            style={{
+              fontSize: 12, fontWeight: 600, marginTop: 2,
+              color: debt > 0 ? "var(--color-danger, #d93f4f)" : "var(--color-success, #16a34a)",
+            }}
+          >
+            {debt > 0 ? t("addPayment.groupDebt", { amount: money(debt) }) : t("addPayment.groupNoDebt")}
           </div>
         )}
         {hasCustom && (

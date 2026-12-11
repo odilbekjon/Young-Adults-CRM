@@ -245,6 +245,10 @@ export interface StudentGroupMembership {
   trainingStart: string | null;
   trainingEnd: string | null;
   teachers: StudentGroupMembershipTeacher[];
+  // What the student still owes for THIS group (UZS, positive = owes), read from
+  // `debt` / `debtAmount` / `groupDebt` of the row. null/absent = the backend does
+  // not send it (yet) - the payment form then shows no figure.
+  debt?: number | null;
 }
 
 export interface StudentGroupMembershipsResponse {

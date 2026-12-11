@@ -86,6 +86,7 @@ import { attendanceStartDay } from "../../utils/attendanceDates";
 import { readGroupDebtor } from "../../utils/groupDebt";
 import { useStudentBalances } from "../../hooks/useStudentBalances";
 import { classifyBalance } from "../../utils/balance";
+import { isArchivedGroupStatus } from "../../utils/groupStatus";
 import { useArchiveStudent } from "../../hooks/useArchiveStudent";
 import { useAllStudentGroups } from "../../hooks/useAllStudentGroups";
 
@@ -398,6 +399,17 @@ export const SingleGroup = () => {
     if (hasUnaccountedMember) setReadAllPages(true);
   }, [hasUnaccountedMember]);
 
+  // An archived GROUP keeps its students: they did not leave it, it ended with
+  // them - and the backend may well have ended their memberships (INACTIVE/DELETED)
+  // when the group went to the archive, which would otherwise hide every one of
+  // them behind "Show archived students" and leave the roster looking empty. Their
+  // rows are read in full from the start (the group's own memberships can sit past
+  // the first page of the branch-wide lists) and all of them are listed.
+  const groupIsArchived = isArchivedGroupStatus(groupDetailData?.data?.status);
+  useEffect(() => {
+    if (groupIsArchived) setReadAllPages(true);
+  }, [groupIsArchived]);
+
   // The roster's debt dot is about THIS group: GET /groups/{id} says per member
   // whether they owe here (`buQarzmi`, see toRealStudents), which is all the dot
   // needs - so a group page reads no student list and no per-student profile for it.
@@ -488,8 +500,8 @@ export const SingleGroup = () => {
   }, [combinedStudents]);
 
   const visibleStudents = useMemo(
-    () => combinedStudents.filter((s) => showArchived || !s.archived),
-    [combinedStudents, showArchived]
+    () => combinedStudents.filter((s) => showArchived || groupIsArchived || !s.archived),
+    [combinedStudents, showArchived, groupIsArchived]
   );
 
   // "Newest"/"Oldest" sort by when the student joined THIS group (their
@@ -1378,7 +1390,9 @@ export const SingleGroup = () => {
 
           {/* Always shown — even with zero archived students right now, so
               staff always have a way to check, rather than a button that
-              silently disappears until something happens to be archived. */}
+              silently disappears until something happens to be archived. An
+              archived group lists everyone already, so it has nothing to toggle. */}
+          {!groupIsArchived && (
           <Button
             fullWidth
             variant="contained"
@@ -1401,6 +1415,7 @@ export const SingleGroup = () => {
               ? t("singleGroup.leftPanel.hideArchivedStudents")
               : t("singleGroup.leftPanel.showArchivedStudents")}
           </Button>
+          )}
 
           <Box sx={{ mt: 1.5, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 1.5 }}>
             <IconButton
@@ -1571,7 +1586,9 @@ export const SingleGroup = () => {
           id: selectedStudent.realId,
           name: selectedStudent.name,
           phone: selectedStudent.phone,
-          balance: selectedStudent.balance,
+          // Only a balance that was really read - the roster's placeholder 0 would
+          // show "0 UZS" for a student who has money (the drawer reads it itself).
+          balance: balanceByStudentId.get(selectedStudent.realId),
         } : undefined}
         groupId={id}
         groupName={group.name}

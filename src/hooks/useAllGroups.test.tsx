@@ -95,6 +95,36 @@ describe("useAllGroups", () => {
     expect(result.current.groups.map((g) => g.name)).toEqual(["alpha", "Beta 2", "beta 10", "Zulu"]);
   });
 
+  it("sends the tag filter with every page it reads", async () => {
+    const { requests, result } = setup(
+      (request) => jsonResponse({ data: [group(`p${pageOf(request)}`)], meta: { totalPages: 2 } }),
+      { tagId: "tag-7" },
+    );
+
+    await waitFor(() => expect(result.current.groups).toHaveLength(2));
+    expect(requests.map((r) => new URL(r.url).searchParams.get("tagId"))).toEqual(["tag-7", "tag-7"]);
+  });
+
+  it("lets a page show page 1 at once: isFirstPageLoading ends before the later pages are in", async () => {
+    const { result } = setup(async (request) => {
+      if (pageOf(request) > 1) await new Promise((resolve) => setTimeout(resolve, 150));
+      return jsonResponse({ data: [group(`p${pageOf(request)}`)], meta: { totalPages: 2 } });
+    });
+
+    await waitFor(() => expect(result.current.groups).toHaveLength(1));
+    expect(result.current.isFirstPageLoading).toBe(false);
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.groups).toHaveLength(2);
+  });
+
+  it("reports isError when the first page fails", async () => {
+    const { result } = setup(() => jsonResponse({ error: "boom" }, { status: 500 }));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.groups).toEqual([]);
+  });
+
   it("sends no request and returns nothing when skipped", async () => {
     const { requests, result } = setup(() => jsonResponse({ data: [group("g1")] }), { skip: true });
 

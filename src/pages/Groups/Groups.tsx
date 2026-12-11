@@ -22,10 +22,12 @@ import { useSelector }                   from "react-redux";
 import { usePersistedState }            from "../../hooks/usePersistedState";
 
 import {
-  useAllGroupsQuery, useCreateGroupMutation, useUpdateGroupMutation,
+  useCreateGroupMutation, useUpdateGroupMutation,
   useToggleGroupStatusMutation, useDeleteGroupMutation, useLazyGroupsExcelQuery, useLazyStudentGroupsQuery,
   useStudentGroupsQuery,
 } from "../../app/api/groupsApi";
+import { useAllGroups } from "../../hooks/useAllGroups";
+import { isArchivedGroupStatus } from "../../utils/groupStatus";
 import type { Group, GroupDay } from "../../app/api/groupsApi/types";
 import { useAllCoursesQuery, useCoursesSelectQuery } from "../../app/api/coursesApi";
 import { useAllRoomsQuery } from "../../app/api/roomsApi";
@@ -165,7 +167,17 @@ const toDaysType = (days: string): string | undefined => {
 // (studentId|groupId pairs explicitly confirmed INACTIVE/DELETED via GET
 // /student-groups?status=...) is used here to strip those stale members back
 // out of the legacy relation, rather than trusting its raw length.
-const toGroupRow = (g: Group, archivedMembershipKeys: Set<string>): GroupRow => ({
+//
+// A group that is itself archived is the other way round: its students did not
+// "leave", the group ended with them (and the backend may well have ended their
+// memberships with it), so they all still count - the ones its student list still
+// names plus every student whose ended membership is in this group
+// (endedMembers: groupId -> studentIds, from the same two lists).
+const toGroupRow = (
+  g: Group,
+  archivedMembershipKeys: Set<string>,
+  endedMembers?: Map<string, Set<string>>,
+): GroupRow => ({
   id: g.id,
   name: g.name,
   courseId: g.courseId,
@@ -182,7 +194,9 @@ const toGroupRow = (g: Group, archivedMembershipKeys: Set<string>): GroupRow => 
   weekOfStudy: String(g.weekOfStudy ?? ""),
   startDate: g.trainingStart ?? "",
   endDate: g.trainingEnd ?? "",
-  studentCount: (g.students ?? []).filter((s) => !archivedMembershipKeys.has(`${s.id}|${g.id}`)).length,
+  studentCount: isArchivedGroupStatus(g.status)
+    ? new Set([...(g.students ?? []).map((s) => s.id), ...(endedMembers?.get(g.id) ?? [])]).size
+    : (g.students ?? []).filter((s) => !archivedMembershipKeys.has(`${s.id}|${g.id}`)).length,
   studentIds: g.students?.map((s) => s.id) ?? [],
   tagIds: getGroupTagIds(g),
   status: g.status,
@@ -194,7 +208,6 @@ const toGroupRow = (g: Group, archivedMembershipKeys: Set<string>): GroupRow => 
 // the app knows of, so "completed" is derived: an explicit COMPLETED/FINISHED
 // status if the backend ever sends one, otherwise a non-archived group whose
 // trainingEnd date is already in the past.
-const ARCHIVED_STATUSES = ["ARCHIVE", "ARCHIVED", "INACTIVE"];
 const todayIso = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -202,10 +215,10 @@ const todayIso = () => {
 const isCompletedGroup = (g: GroupRow, today: string): boolean => {
   const status = g.status.toUpperCase();
   if (status === "COMPLETED" || status === "FINISHED") return true;
-  if (ARCHIVED_STATUSES.includes(status)) return false;
+  if (isArchivedGroupStatus(status)) return false;
   return Boolean(g.endDate) && g.endDate.slice(0, 10) < today;
 };
-const isArchivedGroup = (g: GroupRow): boolean => ARCHIVED_STATUSES.includes(g.status.toUpperCase());
+const isArchivedGroup = (g: GroupRow): boolean => isArchivedGroupStatus(g.status);
 // Archived ("deleted") groups are tinted red so they stand out in the
 // archive filter and in the all-groups list; the tint follows the theme.
 const ARCHIVED_ROW_BG = "color-mix(in srgb, var(--color-danger) 22%, var(--color-surface))";
@@ -526,9 +539,12 @@ export const Groups = () => {
   // forwarded to it as a real server-side tagId filter.
   const [filters, setFilters] = usePersistedState<Filters>("groups:filters", DEFAULT_FILTERS);
 
-  const { data: groupsData, isLoading: groupsLoading, isError: groupsError } = useAllGroupsQuery({
-    page: 1,
-    limit: 100,
+  // EVERY group, not just the first 100 the server sends: GET /groups is paged and
+  // this list used to read page 1 only, so once the branch held more than 100
+  // groups (running and archived together) the oldest - an archived group from
+  // last year, say - silently dropped off the list and out of the Archive filter.
+  // Page 1 shows at once, the later pages join as they arrive.
+  const { groups: allGroupsData, isFirstPageLoading: groupsLoading, isError: groupsError } = useAllGroups({
     tagId: filters.tags[0] || undefined,
   });
   // GET /student-groups, explicitly scoped to status=INACTIVE and
@@ -545,12 +561,17 @@ export const Groups = () => {
   const { data: deletedStudentGroupsData } = useStudentGroupsQuery({
     branchId: selectedBranchId ?? undefined, status: "DELETED", limit: 1000,
   });
-  const archivedMembershipKeys = useMemo(() => {
+  const { archivedMembershipKeys, endedMembersByGroup } = useMemo(() => {
     const set = new Set<string>();
+    const byGroup = new Map<string, Set<string>>();
     [...(inactiveStudentGroupsData?.rows ?? []), ...(deletedStudentGroupsData?.rows ?? [])].forEach((r) => {
-      if (r.studentId && r.groupId) set.add(`${r.studentId}|${r.groupId}`);
+      if (!r.studentId || !r.groupId) return;
+      set.add(`${r.studentId}|${r.groupId}`);
+      const members = byGroup.get(r.groupId) ?? new Set<string>();
+      members.add(r.studentId);
+      byGroup.set(r.groupId, members);
     });
-    return set;
+    return { archivedMembershipKeys: set, endedMembersByGroup: byGroup };
   }, [inactiveStudentGroupsData, deletedStudentGroupsData]);
   // Declared ahead of the queries below: only the create/edit drawer needs the
   // course and room lists, so they are fetched once it is opened. (The course
@@ -668,17 +689,17 @@ export const Groups = () => {
   );
 
   const branchFilteredGroups = useMemo(
-    () => (groupsData?.data ?? []).filter((g) => {
+    () => allGroupsData.filter((g) => {
       if (selectedBranch === "all") return true;
       const branchName = branchNameById[g.course?.branchId ?? ""] ?? (g.room ? branchNameById[g.room.branchId] : undefined);
       return branchName === selectedBranch;
     }),
-    [groupsData, selectedBranch, branchNameById]
+    [allGroupsData, selectedBranch, branchNameById]
   );
 
   const allGroups: GroupRow[] = useMemo(
-    () => branchFilteredGroups.map((g) => toGroupRow(g, archivedMembershipKeys)),
-    [branchFilteredGroups, archivedMembershipKeys]
+    () => branchFilteredGroups.map((g) => toGroupRow(g, archivedMembershipKeys, endedMembersByGroup)),
+    [branchFilteredGroups, archivedMembershipKeys, endedMembersByGroup]
   );
 
   const DAY_FILTER_OPTIONS = [

@@ -286,8 +286,18 @@ export const SingleGroup = () => {
   // shown as archived from a membership, so it is marked here instead — see
   // combinedStudents.
   const [removedIds, setRemovedIds] = useState<Set<string>>(() => new Set());
+  // `students` is filled from the group by an effect, one render AFTER the group
+  // arrives. Until that first fill the roster is not known yet, and the members
+  // /student-groups lists (extraStudents below) would show up alone: every dot
+  // green for a frame, and - because none of them carries the group's verdict yet -
+  // GET /students plus a balance read for every member, which the page only does for
+  // a backend that sends no verdict. Nothing is built from the memberships alone
+  // before that first fill.
+  const [rosterSeeded, setRosterSeeded] = useState(false);
   useEffect(() => {
-    if (groupDetailData) setStudents(toRealStudents(groupDetailData.data));
+    if (!groupDetailData) return;
+    setStudents(toRealStudents(groupDetailData.data));
+    setRosterSeeded(true);
   }, [groupDetailData]);
   const [showArchived, setShowArchived] = useState(false);
 
@@ -308,7 +318,7 @@ export const SingleGroup = () => {
   // comment on studentGroupsData above), so any live membership the legacy
   // relation doesn't list is added here.
   const extraStudents = useMemo<RealGroupStudent[]>(() => {
-    if (!groupDetailData) return [];
+    if (!groupDetailData || !rosterSeeded) return [];
     const known = new Set(students.map((s) => s.realId));
     const out: RealGroupStudent[] = [];
     liveMembershipRows.forEach((r) => {
@@ -325,7 +335,7 @@ export const SingleGroup = () => {
       });
     });
     return out;
-  }, [groupDetailData, students, liveMembershipRows, movedOutIds, branchMovedIds]);
+  }, [groupDetailData, rosterSeeded, students, liveMembershipRows, movedOutIds, branchMovedIds]);
 
   useEffect(() => {
     setMovedOutIds((prev) => {

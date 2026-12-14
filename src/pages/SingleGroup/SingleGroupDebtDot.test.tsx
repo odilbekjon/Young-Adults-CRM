@@ -65,8 +65,12 @@ const backend = (request: SentRequest) => {
   return jsonResponse({ success: true, data: [] });
 };
 
-const renderPage = async () => {
-  const stub = stubFetch(backend);
+// `groupDelayMs`: GET /groups/{id} answers that much later than GET /student-groups.
+const renderPage = async (groupDelayMs = 0) => {
+  const stub = stubFetch(async (request) => {
+    if (groupDelayMs && pathOf(request) === "/groups/g1") await new Promise((resolve) => setTimeout(resolve, groupDelayMs));
+    return backend(request);
+  });
   renderWithStore(
     <MemoryRouter initialEntries={["/groups/g1"]}>
       <ToastProvider>
@@ -140,5 +144,17 @@ describe("SingleGroup: the roster's debt dot", () => {
     await waitFor(() => expect(balancesRead()).toEqual(["1", "2", "3", "4"])); // not student 5, who owes nothing
     await waitFor(() => expect(dotColorOf("Lazizbek Credit")).toBe(GREEN));
     expect(balancesRead()).toEqual(["1", "2", "3", "4"]);
+  });
+
+  it("asks for no student list and no balance of an unflagged member even when the memberships arrive before the group", async () => {
+    const { requests } = await renderPage(400);
+    await verdictsApplied();
+
+    await waitFor(() => expect(dotColorOf("Lazizbek Credit")).toBe(GREEN));
+    // give anything the first frame might have started time to show up
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(requests.some((r) => pathOf(r) === "/students")).toBe(false);
+    const read = requests.filter((r) => /\/students\/\w+$/.test(pathOf(r))).map((r) => pathOf(r).split("/").pop());
+    expect([...new Set(read)].sort()).toEqual(["1", "2", "3", "4"]);
   });
 });

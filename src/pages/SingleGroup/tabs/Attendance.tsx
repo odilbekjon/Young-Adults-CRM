@@ -435,7 +435,7 @@ const NO_FREEZES: Record<string, FreezeRange[]> = {};
 
 export const Attendance = memo(function Attendance({ groupId, students, restrictToToday, groupName, branchName }: Props) {
   const { t } = useTranslation();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { error: toastError } = useToast();
   const now = new Date();
   const nowYear = now.getFullYear();
   const nowMonth = now.getMonth();
@@ -584,15 +584,12 @@ export const Attendance = memo(function Attendance({ groupId, students, restrict
       [studentId]: { ...(prev[studentId] || {}), [date]: val },
     }));
 
+    // A saved mark shows nothing: the cell itself is the confirmation. Only a
+    // mark that could NOT be saved says so (below), because it is put back.
     saveAttendance({
       records: [{ studentId, groupId, date, status: VAL_TO_STATUS[val] }],
     })
       .unwrap()
-      .then(() => {
-        // Teacher view only — staff mark many cells in a row, a toast per
-        // click would just stack up.
-        if (restrictToToday) toastSuccess(t("singleGroup.tabs.attendance.saveSuccess"));
-      })
       .catch((err) => {
         setOverrides((prev) => ({
           ...prev,
@@ -607,7 +604,7 @@ export const Attendance = memo(function Attendance({ groupId, students, restrict
         const generic = t("singleGroup.tabs.attendance.saveError");
         toastError(detail ? `${generic} ${detail}` : generic);
       });
-  }, [dateFor, isDayEditable, isBeforeJoin, beforeJoinLabelOf, saveAttendance, groupId, restrictToToday, toastSuccess, toastError, futureLabel, t]);
+  }, [dateFor, isDayEditable, isBeforeJoin, beforeJoinLabelOf, saveAttendance, groupId, toastError, futureLabel, t]);
 
   // Remove (X) button on hover — clears the mark locally; the API contract
   // doesn't expose a delete/clear endpoint, so a removed mark reappears

@@ -1,5 +1,15 @@
-import { createContext, useCallback, useContext, useState, ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from "react";
 import { Snackbar, Alert, type AlertColor } from "@mui/material";
+
+// How long a toast stays, by kind. The plain "done" / "heads-up" ones (the yellow
+// toasts) are a glance and gone; an error carries a reason worth reading, so it
+// stays a little longer.
+const TOAST_DURATION_MS: Record<AlertColor, number> = {
+  success: 2000,
+  info: 2000,
+  warning: 2500,
+  error: 4000,
+};
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,7 +51,23 @@ export const ToastProvider = ({ children }: ProviderProps) => {
   const success = useCallback((message: string) => showToast(message, "success"), [showToast]);
   const error = useCallback((message: string) => showToast(message, "error"), [showToast]);
 
-  const handleClose = () => setToast(null);
+  // A click elsewhere on the page does not close it: the toast runs out on its own
+  // within seconds, and a click that raises a NEW toast while an old one is up
+  // would otherwise reach the old toast's click-away listener right after the new
+  // one is set - and close it before anyone saw it.
+  const handleClose = (_event?: unknown, reason?: string) => {
+    if (reason === "clickaway") return;
+    setToast(null);
+  };
+
+  // The toast's own clock, not the Snackbar's: MUI's one stops counting while the
+  // pointer is over the toast or the window has lost focus, so a toast could sit
+  // on the screen for as long as that lasted. This one always runs out.
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_DURATION_MS[toast.severity]);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   return (
     <ToastContext.Provider value={{ showToast, success, error }}>
@@ -49,7 +75,7 @@ export const ToastProvider = ({ children }: ProviderProps) => {
       <Snackbar
         key={toast?.key}
         open={Boolean(toast)}
-        autoHideDuration={4000}
+        autoHideDuration={null}
         onClose={handleClose}
         anchorOrigin={{ vertical: "top", horizontal: "center" }}
         sx={{ mt: 1 }}

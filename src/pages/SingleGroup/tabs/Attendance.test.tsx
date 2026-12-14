@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, stubFetch, type FetchHandler, type SentRequest } from "../../../test/fetchStub";
 import { renderWithStore } from "../../../test/renderWithStore";
@@ -482,5 +482,52 @@ describe("Attendance grid: the days before a student came into the group are clo
     await waitFor(() => expect(row.querySelectorAll(".att-cell")).toHaveLength(LESSONS.length));
 
     expect(Array.from(row.querySelectorAll(".att-cell")).some(isEditable)).toBe(false);
+  });
+});
+
+describe("Attendance grid: marking a student shows no notice", () => {
+  // Real time passes between the save and the check: only Date is faked here.
+  const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 80)));
+
+  it.each([
+    ["staff", false],
+    ["a teacher", true],
+  ])("%s: a saved mark pops up nothing - the cell itself is the answer", async (_who, restrictToToday) => {
+    const { cells, requests } = await renderGrid(november, 4, restrictToToday);
+
+    fireEvent.mouseEnter(cells[1]);
+    fireEvent.click(await within(cells[1]).findByRole("button", { name: "Was" }));
+    await waitFor(() => expect(posts(requests)).toHaveLength(1));
+    await settle();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(cells[1].querySelector(".cell-value")?.textContent).toBe("Was");
+  });
+
+  it("marking several students in a row stays quiet too", async () => {
+    const { cells, requests } = await renderGrid(november, 4);
+
+    for (const cell of [cells[0], cells[1]]) {
+      fireEvent.mouseEnter(cell);
+      fireEvent.click(await within(cell).findByRole("button", { name: "Was" }));
+    }
+    await waitFor(() => expect(posts(requests)).toHaveLength(2));
+    await settle();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a mark that could not be saved still says so, and is put back", async () => {
+    const { cells, requests } = await renderGrid((request) => {
+      if (request.method === "POST") return jsonResponse({ message: "Student is frozen" }, { status: 400 });
+      return november(request);
+    }, 4);
+
+    fireEvent.mouseEnter(cells[1]);
+    fireEvent.click(await within(cells[1]).findByRole("button", { name: "Was" }));
+    await waitFor(() => expect(posts(requests)).toHaveLength(1));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    await waitFor(() => expect(cells[1].querySelector(".cell-value")?.textContent).toBe("·"));
   });
 });

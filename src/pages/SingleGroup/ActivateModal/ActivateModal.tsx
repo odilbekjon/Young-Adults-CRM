@@ -1,10 +1,12 @@
 // src/pages/groups/ActivateModal.tsx
-// Unfreezes a FROZEN membership (POST /student-groups/{id}/unfreeze, no
-// request body) and has staff pick the date payment calculation should
-// start from - no date is pre-picked: the field starts empty and "Submit" stays
-// disabled until staff choose one — PATCH /student-groups/{id} {paymentStartDate} as a follow-up
-// (see handleActivateConfirm in SingleGroup.tsx), same combo GraduateTrialModal
-// already uses for PROBATION -> ACTIVE.
+// Has staff pick one date, no date pre-picked: the field starts empty and "Submit"
+// stays disabled until they choose one. Two callers share it:
+//  - unfreezing a FROZEN membership: the date is the day the freeze ends, sent as
+//    `endDate` of POST /student-groups/{id}/unfreeze - and nothing else (no
+//    paymentStartDate, see handleActivateConfirm in SingleGroup.tsx);
+//  - returning an archived member to ACTIVE: the date is the day payment starts,
+//    sent with the status in one PATCH /student-groups/{id} (handleRestoreConfirm).
+// `description` lets each caller say which of the two the date is.
 import { useEffect, useState } from "react";
 import { Dialog, DialogTitle, DialogContent, DialogActions, Typography, IconButton, Button } from "@mui/material";
 import { MdClose } from "react-icons/md";
@@ -13,24 +15,26 @@ import { DatePickerField } from "../DatePickerField";
 import { submitOnEnter } from "../../../utils/submitOnEnter";
 
 export const ActivateModal = ({
-  open, onClose, onConfirm, isSaving,
+  open, onClose, onConfirm, isSaving, description,
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: (paymentStartDate: string) => void;
+  onConfirm: (date: string) => void;
   isSaving?: boolean;
+  // Replaces the default text under the title (which talks about payment starting).
+  description?: string;
 }) => {
   const { t } = useTranslation();
-  const [paymentStartDate, setPaymentStartDate] = useState("");
+  const [date, setDate] = useState("");
 
   // Every time the dialog opens the date is empty again.
   useEffect(() => {
-    if (open) setPaymentStartDate("");
+    if (open) setDate("");
   }, [open]);
 
   const handleSubmit = () => {
-    if (!paymentStartDate || isSaving) return;
-    onConfirm(paymentStartDate);
+    if (!date || isSaving) return;
+    onConfirm(date);
   };
 
   return (
@@ -51,27 +55,27 @@ export const ActivateModal = ({
 
       <DialogContent sx={{ px: 2.5, pt: 1, pb: 2 }}>
         <Typography fontSize={13} color="var(--color-text-secondary)" mb={1.5}>
-          {t("singleGroup.activateModal.description")}
+          {description ?? t("singleGroup.activateModal.description")}
         </Typography>
-        <DatePickerField value={paymentStartDate} onChange={setPaymentStartDate} shortcuts />
+        <DatePickerField value={date} onChange={setDate} shortcuts />
       </DialogContent>
 
       <DialogActions sx={{ justifyContent: "center", pb: 3, px: 2.5 }}>
         <Button
           variant="contained"
           onClick={handleSubmit}
-          disabled={!paymentStartDate || isSaving}
+          disabled={!date || isSaving}
           sx={{
             borderRadius: 999,
             textTransform: "none",
-            bgcolor: paymentStartDate ? "#7a8fa6" : "#c5cdd8",
+            bgcolor: date ? "#7a8fa6" : "#c5cdd8",
             fontSize: 14,
             fontWeight: 600,
             px: 5,
             py: 1.2,
             minWidth: 140,
             boxShadow: "none",
-            "&:hover": { bgcolor: paymentStartDate ? "#6b7f96" : "#c5cdd8", boxShadow: "none" },
+            "&:hover": { bgcolor: date ? "#6b7f96" : "#c5cdd8", boxShadow: "none" },
           }}
         >
           {isSaving ? t("singleGroup.activateModal.saving") : t("singleGroup.activateModal.submit")}

@@ -9,8 +9,8 @@ const PAGE_LIMIT = 100;
 const MAX_PAGES = 100;
 
 // EVERY group of the selected branch, whatever its status (running, archived,
-// completed): GET /groups is not narrowed by status, and a payment made in a
-// group that was archived since still needs that group's course and teachers.
+// completed) unless `status` is given: a payment made in a group that was archived
+// since still needs that group's course and teachers.
 //
 // Page 1 is a plain cached query (the one the Groups page reads). GET /groups is
 // paged, so the later pages are read too, one request at a time, when
@@ -26,16 +26,18 @@ const MAX_PAGES = 100;
 // the groups itself can use isFirstPageLoading / isError instead and show page 1 at
 // once, the rest joining as it arrives.
 //
-// `tagId` narrows the list server-side, like the Groups page's Tags filter.
+// `tagId` and `status` narrow the list server-side, like the Groups page's Tags
+// filter and its Archive filter: they go with every page, and the pages walked are
+// the pages of that narrowed answer.
 export const useAllGroups = (
-  { skip = false, tagId }: { skip?: boolean; tagId?: string } = {},
+  { skip = false, tagId, status }: { skip?: boolean; tagId?: string; status?: string } = {},
 ): { groups: Group[]; isLoading: boolean; isFirstPageLoading: boolean; isError: boolean } => {
-  const first = useAllGroupsQuery({ page: 1, limit: PAGE_LIMIT, tagId }, { skip });
+  const first = useAllGroupsQuery({ page: 1, limit: PAGE_LIMIT, tagId, status }, { skip });
   const [fetchPage] = useLazyAllGroupsQuery();
   const [more, setMore] = useState<{ key: string; groups: Group[] } | null>(null);
 
   const totalPages = first.data?.meta?.totalPages ?? 1;
-  const key = `${tagId ?? ""}|${totalPages}`;
+  const key = `${tagId ?? ""}|${status ?? ""}|${totalPages}`;
 
   useEffect(() => {
     if (!first.data || totalPages <= 1) return;
@@ -45,7 +47,7 @@ export const useAllGroups = (
       for (let page = 2; page <= Math.min(totalPages, MAX_PAGES); page += 1) {
         try {
           // A cached page is used as it is instead of being downloaded again.
-          const res = await fetchPage({ page, limit: PAGE_LIMIT, tagId }, true).unwrap();
+          const res = await fetchPage({ page, limit: PAGE_LIMIT, tagId, status }, true).unwrap();
           groups.push(...res.data);
         } catch {
           break; // the pages read so far still count
@@ -54,7 +56,7 @@ export const useAllGroups = (
       if (!cancelled) setMore({ key, groups });
     })();
     return () => { cancelled = true; };
-  }, [first.data, totalPages, tagId, key, fetchPage]);
+  }, [first.data, totalPages, tagId, status, key, fetchPage]);
 
   const groups = useMemo(
     () => sortByName([...(first.data?.data ?? []), ...(more?.key === key ? more.groups : [])]),

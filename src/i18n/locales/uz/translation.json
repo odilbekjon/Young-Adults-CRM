@@ -1732,12 +1732,13 @@
     "activateModal": {
       "title": "O'quvchini faollashtirish",
       "description": "O'quvchi ACTIVE holatiga o'tkaziladi va tanlangan sanadan boshlab to'lov hisoblanadi.",
+      "unfreezeDescription": "O'quvchi muzlatishdan chiqariladi va ACTIVE holatiga qaytadi. Muzlatish tugaydigan sanani tanlang.",
       "submit": "Yuborish",
       "saving": "Faollashtirilmoqda...",
       "toast": {
         "success": "O'quvchi faollashtirildi, to'lov hisoblana boshladi",
+        "unfrozen": "O'quvchi muzlatishdan chiqarildi",
         "error": "O'quvchini faollashtirib bo'lmadi",
-        "dateError": "O'quvchi faollashtirildi, lekin to'lov boshlanish sanasini saqlab bo'lmadi — balansini tekshiring",
         "notFound": "Bu o'quvchi uchun aktiv muzlatish yozuvi topilmadi"
       }
     },

@@ -4,7 +4,7 @@ import { extractHistoryList, groupsApi, normalizeHistory } from "./groupsApi";
 import { studentsApi } from "../studentsApi";
 import { setSelectedBranchId } from "../../store/branchSlice";
 import { createTestStore } from "../../../test/testStore";
-import { jsonResponse, readFormData, stubFetch } from "../../../test/fetchStub";
+import { jsonResponse, readFormData, stubFetch, type SentRequest } from "../../../test/fetchStub";
 
 const path = (url: string) => url.replace(API_BASE_URL, "");
 
@@ -689,27 +689,41 @@ describe("groupsApi.activateFrozenStudentGroup", () => {
   const answerGetWith = (freezes: unknown) => (req: { method: string }) =>
     req.method === "GET" ? jsonResponse(freezes) : jsonResponse({ success: true });
 
-  it("never ends the freeze before it began, but records the date that was picked", async () => {
+  it("never ends the freeze before it began", async () => {
     const store = createTestStore();
     const { requests } = stubFetch(answerGetWith({ data: [freezeRecord] }));
 
     await store.dispatch(
       groupsApi.endpoints.activateFrozenStudentGroup.initiate({
-        id: "sg1", studentId: "s1", groupId: "g1", paymentStartDate: "2026-06-01", fallbackFreezeStart: "2026-05-20",
+        id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-01", fallbackFreezeStart: "2026-05-20",
       }),
     );
 
     expect(requests.map((r) => `${r.method} ${path(r.url).split("?")[0]}`)).toEqual([
       "GET /student-freezes",
       "POST /student-groups/sg1/unfreeze",
-      "PATCH /student-groups/sg1",
     ]);
     const lookup = new URL(requests[0].url).searchParams;
     expect(lookup.get("studentId")).toBe("s1");
     expect(lookup.get("groupId")).toBe("g1");
     expect(lookup.get("status")).toBe("ACTIVE");
     expect(await readFormData(requests[1])).toEqual([["endDate", "2026-06-10"]]);
-    expect(await readFormData(requests[2])).toEqual([["paymentStartDate", "2026-06-01"]]);
+  });
+
+  it("is ONE unfreeze request carrying endDate only: no paymentStartDate, no PATCH of the membership", async () => {
+    const store = createTestStore();
+    const { requests } = stubFetch(answerGetWith({ data: [freezeRecord] }));
+
+    const result = await store.dispatch(
+      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-20" }),
+    );
+
+    expect("error" in result).toBe(false);
+    expect(requests.filter((r) => r.method !== "GET").map((r) => `${r.method} ${path(r.url)}`)).toEqual([
+      "POST /student-groups/sg1/unfreeze",
+    ]);
+    expect(await readFormData(requests.find((r) => r.method === "POST") as SentRequest)).toEqual([["endDate", "2026-06-20"]]);
+    expect(requests.some((r) => r.body.includes("paymentStartDate"))).toBe(false);
   });
 
   it("ends the freeze on the picked date when that is after the freeze began", async () => {
@@ -717,7 +731,7 @@ describe("groupsApi.activateFrozenStudentGroup", () => {
     const { requests } = stubFetch(answerGetWith({ data: [freezeRecord] }));
 
     await store.dispatch(
-      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", paymentStartDate: "2026-06-15" }),
+      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-15" }),
     );
 
     expect(await readFormData(requests[1])).toEqual([["endDate", "2026-06-15"]]);
@@ -729,7 +743,7 @@ describe("groupsApi.activateFrozenStudentGroup", () => {
 
     await store.dispatch(
       groupsApi.endpoints.activateFrozenStudentGroup.initiate({
-        id: "sg1", studentId: "s1", groupId: "g1", paymentStartDate: "2026-06-01", fallbackFreezeStart: "2026-06-03",
+        id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-01", fallbackFreezeStart: "2026-06-03",
       }),
     );
 
@@ -741,14 +755,14 @@ describe("groupsApi.activateFrozenStudentGroup", () => {
     const { requests } = stubFetch((req) => (req.method === "GET" ? jsonResponse({ error: "boom" }, { status: 500 }) : jsonResponse({ success: true })));
 
     const result = await store.dispatch(
-      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", paymentStartDate: "2026-06-01" }),
+      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-01" }),
     );
 
-    expect(result).toEqual({ data: { dateError: undefined } });
+    expect("error" in result).toBe(false);
     expect(await readFormData(requests[1])).toEqual([["endDate", "2026-06-01"]]);
   });
 
-  it("rejects, and records no date, when the unfreeze is refused", async () => {
+  it("rejects, and sends nothing more, when the unfreeze is refused", async () => {
     const store = createTestStore();
     const { requests } = stubFetch((req) => {
       if (req.method === "GET") return jsonResponse({ data: [] });
@@ -756,11 +770,11 @@ describe("groupsApi.activateFrozenStudentGroup", () => {
     });
 
     const result = await store.dispatch(
-      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", paymentStartDate: "2026-06-01" }),
+      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-01" }),
     );
 
     expect(result).toMatchObject({ error: { status: 400, data: { error: "End before start" } } });
-    expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(0);
+    expect(requests.filter((r) => r.method !== "GET")).toHaveLength(1);
   });
 
   it("leaves no lingering subscription that would read the freezes again after the next freeze", async () => {
@@ -770,7 +784,7 @@ describe("groupsApi.activateFrozenStudentGroup", () => {
     const getsOfFreezes = () => requests.filter((r) => r.method === "GET" && path(r.url).startsWith("/student-freezes")).length;
 
     await store.dispatch(
-      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", paymentStartDate: "2026-06-01" }),
+      groupsApi.endpoints.activateFrozenStudentGroup.initiate({ id: "sg1", studentId: "s1", groupId: "g1", endDate: "2026-06-01" }),
     );
     expect(getsOfFreezes()).toBe(1);
 

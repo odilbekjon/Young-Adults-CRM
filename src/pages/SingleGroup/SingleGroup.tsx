@@ -801,48 +801,31 @@ export const SingleGroup = () => {
     }
   };
 
-  const handleActivateConfirm = async (paymentStartDate: string) => {
+  const handleActivateConfirm = async (endDate: string) => {
     if (!selectedStudent || !id) return;
     const studentGroupId = await resolveLiveMembershipId(selectedStudent);
     if (!studentGroupId) {
       toast.error(t("singleGroup.activateModal.toast.notFound"));
       return;
     }
-    // FROZEN -> ACTIVE: POST /student-groups/{id}/unfreeze {endDate} followed by
-    // PATCH /student-groups/{id} {paymentStartDate} — the same combo
-    // handleGraduateTrialConfirm uses to record which date the backend should
-    // calculate this membership's payment/debt accounting from (per PATCH
-    // .../status's own doc comment: "Agar ACTIVE qilinsa, to'lov hisobi
-    // boshlanadi"). Both go out as ONE mutation (see activateFrozenStudentGroup),
-    // so the roster is read again once, not once per step.
+    // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with the
+    // picked day as `endDate` (the day the freeze ends). No paymentStartDate is
+    // sent and no PATCH follows it: what happens to the billing once the freeze is
+    // over is the backend's call (see activateFrozenStudentGroup).
     //
-    // The freeze must END on the date billing should START. It used to end
-    // "today", which made the whole [freeze start .. today] stretch a frozen
-    // (non-billable) period — a student added on the 1st and activated on the
-    // 10th with "since 1st" was still billed only from the 10th. The end date
-    // is therefore the picked date, but never before the freeze's own start
-    // (the backend rejects an end before the start): the mutation reads that
-    // start from the membership's ACTIVE freeze record, falling back to the
-    // join date.
-    //
-    // Once the unfreeze has gone through the student IS active, so a failure of
-    // the date step alone (`dateError`) must not read as "activation failed".
+    // The end date is never before the freeze's own start (the backend rejects an
+    // end before the start): the mutation reads that start from the membership's
+    // ACTIVE freeze record, falling back to the join date.
     try {
-      const { dateError } = await activateFrozenStudentGroup({
+      await activateFrozenStudentGroup({
         id: studentGroupId,
         studentId: selectedStudent.realId,
         groupId: id,
-        paymentStartDate,
+        endDate,
         fallbackFreezeStart: selectedStudent.joinedAt,
       }).unwrap();
       setActivateOpen(false);
-      if (dateError) {
-        const detail = describeApiError(dateError);
-        const generic = t("singleGroup.activateModal.toast.dateError");
-        toast.error(detail ? `${generic}: ${detail}` : generic);
-      } else {
-        toast.success(t("singleGroup.activateModal.toast.success"));
-      }
+      toast.success(t("singleGroup.activateModal.toast.unfrozen"));
     } catch (err) {
       const detail = describeApiError(err);
       const generic = t("singleGroup.activateModal.toast.error");
@@ -1524,11 +1507,13 @@ export const SingleGroup = () => {
         isSaving={isFreezing}
       />
 
+      {/* Unfreeze: the picked day is the day the freeze ends (unfreeze `endDate`). */}
       <ActivateModal
         open={activateOpen}
         onClose={() => setActivateOpen(false)}
         onConfirm={handleActivateConfirm}
         isSaving={isActivatingFrozen}
+        description={t("singleGroup.activateModal.unfreezeDescription")}
       />
 
       {/* Return an archived member to ACTIVE, picking the billing start date. */}

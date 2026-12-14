@@ -87,6 +87,90 @@ describe("Groups: an archived group past the first page of GET /groups", () => {
   });
 });
 
+// GET /groups as a backend that narrows by `status` answers it, `pageSize` groups
+// to a page. `refuse` / `ignore` stand for a backend that rejects the status value
+// or does not look at it.
+const serverSide = (
+  groups: Array<ReturnType<typeof group>>,
+  { pageSize = 100, refuse = false, ignore = false, quietlyEmpty = false } = {},
+) => (request: SentRequest) => {
+  const p = pathname(request);
+  if (request.method === "GET" && p === "/groups") {
+    const status = query(request, "status");
+    if (status && refuse) return jsonResponse({ success: false, error: ["status must be a valid enum value"], statusCode: 400 }, { status: 400 });
+    const matching = status && !ignore ? groups.filter((g) => g.status === status && !quietlyEmpty) : groups;
+    const page = Number(query(request, "page") ?? 1);
+    return jsonResponse({
+      success: true, data: matching.slice((page - 1) * pageSize, page * pageSize),
+      meta: { total: matching.length, page, limit: pageSize, totalPages: Math.max(1, Math.ceil(matching.length / pageSize)) },
+    });
+  }
+  if (request.method === "GET" && p === "/student-groups") return jsonResponse({ success: true, data: [], meta: { total: 0, page: 1, limit: 1000, totalPages: 1 } });
+  return answerWith([])(request);
+};
+
+const groupRequests = (requests: SentRequest[]) => requests.filter((r) => pathname(r) === "/groups");
+
+describe("Groups: the Archive filter is answered by the server", () => {
+  const running = group("g-run", "Running Group");
+  const oldA = group("g-a", "Young Programmers", { status: "ARCHIVE" });
+  const oldB = group("g-b", "IELTS Old", { status: "ARCHIVE" });
+
+  it("asks GET /groups for status=ARCHIVE, page after page, and never downloads the running groups", async () => {
+    showStatus("ARCHIVE");
+    const { requests } = stubFetch(serverSide([running, oldA, oldB], { pageSize: 1 }));
+    renderGroups();
+
+    expect(await screen.findByText("Young Programmers")).toBeTruthy();
+    expect(await screen.findByText("IELTS Old")).toBeTruthy();
+    expect(screen.queryByText("Running Group")).toBeNull();
+    expect(groupRequests(requests).map((r) => [query(r, "status"), query(r, "page")])).toEqual([
+      ["ARCHIVE", "1"],
+      ["ARCHIVE", "2"],
+    ]);
+  });
+
+  it("sends no status for the running groups: that view is unchanged", async () => {
+    showStatus("ACTIVE");
+    const { requests } = stubFetch(serverSide([running, oldA]));
+    renderGroups();
+
+    expect(await screen.findByText("Running Group")).toBeTruthy();
+    expect(screen.queryByText("Young Programmers")).toBeNull();
+    expect(groupRequests(requests).every((r) => query(r, "status") === null)).toBe(true);
+  });
+
+  it("still lists the archived groups when the server does not look at the status (it answers with every group)", async () => {
+    showStatus("ARCHIVE");
+    stubFetch(serverSide([running, oldA], { ignore: true }));
+    renderGroups();
+
+    expect(await screen.findByText("Young Programmers")).toBeTruthy();
+    expect(screen.queryByText("Running Group")).toBeNull();
+  });
+
+  it("falls back to reading every group when the server refuses the status value", async () => {
+    showStatus("ARCHIVE");
+    const { requests } = stubFetch(serverSide([running, oldA, oldB], { refuse: true }));
+    renderGroups();
+
+    expect(await screen.findByText("Young Programmers")).toBeTruthy();
+    expect(screen.getByText("IELTS Old")).toBeTruthy();
+    expect(screen.queryByText("Running Group")).toBeNull();
+    // the refused attempt, then the unfiltered read
+    expect(groupRequests(requests).map((r) => query(r, "status"))).toEqual(["ARCHIVE", null]);
+  });
+
+  it("falls back to reading every group when the server finds no archived group (a value it does not match says the same)", async () => {
+    showStatus("ARCHIVE");
+    stubFetch(serverSide([running, oldA], { quietlyEmpty: true }));
+    renderGroups();
+
+    expect(await screen.findByText("Young Programmers")).toBeTruthy();
+    expect(screen.queryByText("Running Group")).toBeNull();
+  });
+});
+
 describe("Groups: the students of an archived group", () => {
   const students = (...ids: string[]) => ids.map((id) => ({ id, name: id }));
 

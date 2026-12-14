@@ -1708,13 +1708,11 @@ export const StudentProfile = () => {
 
   const dateOnly = (iso?: string | null) => (iso ? iso.slice(0, 10) : undefined);
 
-  // FROZEN -> ACTIVE: POST /student-groups/{id}/unfreeze {endDate}, then PATCH
-  // /student-groups/{id} {paymentStartDate} - payment accounting starts on the
-  // picked date. Both go out as ONE mutation (activateFrozenStudentGroup), so
-  // the lists are read again once instead of once per step. The freeze must END
-  // on the day billing starts (never before the freeze's own start, which the
-  // mutation looks up in GET /student-freezes, else uses the join date).
-  const handleUnfreezeConfirm = async (paymentStartDate: string) => {
+  // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with the
+  // picked day as `endDate`. No paymentStartDate is sent and no PATCH follows it
+  // (see activateFrozenStudentGroup); the freeze never ends before its own start,
+  // which the mutation looks up in GET /student-freezes, else takes the join date.
+  const handleUnfreezeConfirm = async (endDate: string) => {
     if (!activateTarget) return;
     const studentGroupId = await resolveLiveMembershipId(activateTarget.id);
     if (!studentGroupId) {
@@ -1722,21 +1720,15 @@ export const StudentProfile = () => {
       return;
     }
     try {
-      const { dateError } = await activateFrozenStudentGroup({
+      await activateFrozenStudentGroup({
         id: studentGroupId,
         studentId: student.uid,
         groupId: activateTarget.id,
-        paymentStartDate,
+        endDate,
         fallbackFreezeStart: dateOnly(activateTarget.joinedAt),
       }).unwrap();
       setActivateTarget(null);
-      // Reported separately: the student IS active once the unfreeze went through.
-      if (dateError) {
-        const detail = extractApiError(dateError);
-        toast.error(detail ? `Activated, but the payment start date was not saved: ${detail}` : "Activated, but the payment start date was not saved");
-      } else {
-        toast.success("Group membership activated");
-      }
+      toast.success("Group membership activated");
     } catch (err) {
       const detail = extractApiError(err);
       toast.error(detail ? `Failed to activate: ${detail}` : "Failed to activate");
@@ -2136,11 +2128,13 @@ export const StudentProfile = () => {
         isSaving={isFreezingGroup}
       />
 
+      {/* Unfreeze: the picked day is the day the freeze ends (unfreeze `endDate`). */}
       <ActivateModal
         open={Boolean(activateTarget)}
         onClose={() => setActivateTarget(null)}
         onConfirm={handleUnfreezeConfirm}
         isSaving={isUnfreezingGroup || isSavingMembershipDates}
+        description={t("singleGroup.activateModal.unfreezeDescription")}
       />
 
       <GraduateTrialModal

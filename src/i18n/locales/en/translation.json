@@ -1732,12 +1732,13 @@
     "activateModal": {
       "title": "Activate student",
       "description": "The student will be moved to ACTIVE status, and payment will start being calculated from the selected date.",
+      "unfreezeDescription": "The student is taken out of the freeze and returned to ACTIVE. Pick the date the freeze ends.",
       "submit": "Submit",
       "saving": "Activating...",
       "toast": {
         "success": "Student activated, payment calculation started",
+        "unfrozen": "Student unfrozen",
         "error": "Failed to activate the student",
-        "dateError": "Student activated, but the payment start date couldn't be saved — check their balance",
         "notFound": "No active freeze record found for this student"
       }
     },

@@ -493,14 +493,14 @@ const buildGroupsExcelQueryString = (args: GroupsExcelQueryArgs = {}): string =>
 
 export const groupsApi = baseApi.injectEndpoints({
     endpoints: (builder) =>  ({
-        // No sort parameter is documented for GET /groups here (the app only ever
-        // sends page, limit, tagId and teacherId), so each page is put A -> Z by name
+        // No sort parameter is documented for GET /groups here (the app sends page, limit,
+        // tagId, teacherId and, for the Archive filter, status), so each page is put A -> Z by name
         // on this side, for every list and picker built on it. Pages are not merged
         // into one alphabet: the order is across the groups of the page that was
         // read (the hooks that read every page - useAllGroups, useActiveGroups -
         // sort the whole set).
         allGroups: builder.query<groupsResponse, groupsRequest>({
-            query: ({ page = 1, limit = 10, tagId, teacherId } = {}) => {
+            query: ({ page = 1, limit = 10, tagId, teacherId, status } = {}) => {
                 const params = new URLSearchParams();
                 params.set("page", String(page));
                 params.set("limit", String(limit));
@@ -508,6 +508,9 @@ export const groupsApi = baseApi.injectEndpoints({
                 // Tags filter on the Groups list.
                 if (tagId) params.set("tagId", tagId);
                 if (teacherId) params.set("teacherId", teacherId);
+                // The status is decided by the server (the Groups page's Archive
+                // filter), not by reading every group and picking on this side.
+                if (status) params.set("status", status);
                 return { url: `${PATHS.GROUPS}?${params.toString()}`, method: "GET" };
             },
             transformResponse: (response: groupsResponse) => ({
@@ -817,32 +820,26 @@ export const groupsApi = baseApi.injectEndpoints({
             },
             invalidatesTags: [LIVE_MEMBERSHIPS, "group", "student"],
         }),
-        // FROZEN -> ACTIVE with the billing start date, as ONE mutation (same
-        // reasoning as activateTrialStudentGroup): finds when the running freeze
-        // began (GET /student-freezes, else `fallbackFreezeStart` - the join date),
-        // POST .../unfreeze {endDate}, then PATCH /student-groups/{id}
-        // {paymentStartDate}. The freeze must END on the day billing should START
-        // - but never before the freeze's own start (the backend refuses an end
-        // before the start) - so a billing start picked earlier than the freeze
-        // becomes the freeze's start date for the unfreeze call only; the PATCH
-        // still records the date that was picked.
-        activateFrozenStudentGroup: builder.mutation<ActivateStudentGroupResult, ActivateFrozenStudentGroupRequest>({
-            async queryFn({ id, studentId, groupId, paymentStartDate, fallbackFreezeStart }, api, _extra, baseQuery) {
+        // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with
+        // the multipart field `endDate` (Swagger: the day the freeze ends) and
+        // nothing else - no PATCH /student-groups/{id} and no paymentStartDate
+        // follow it, the backend alone decides what happens to the billing once
+        // the freeze is over. The only thing done first is reading when the running
+        // freeze began (GET /student-freezes, else `fallbackFreezeStart` - the join
+        // date): the backend refuses an end before the start, so a date picked
+        // earlier than the freeze is sent as the freeze's own start day.
+        activateFrozenStudentGroup: builder.mutation<StudentGroupActionResponse, ActivateFrozenStudentGroupRequest>({
+            async queryFn({ id, studentId, groupId, endDate: picked, fallbackFreezeStart }, api, _extra, baseQuery) {
                 const freezeStart = (await findRunningFreezeStart(api.dispatch, { studentId, groupId, studentGroupId: id }))
                     ?? fallbackFreezeStart;
-                const endDate = freezeStart && paymentStartDate < freezeStart ? freezeStart : paymentStartDate;
+                const endDate = freezeStart && picked < freezeStart ? freezeStart : picked;
                 const unfrozen = await baseQuery({
                     url: `${PATHS.STUDENT_GROUPS}/${id}/unfreeze`,
                     method: "POST",
                     body: appendStudentGroupFormData({ endDate }),
                 });
                 if (unfrozen.error) return { error: unfrozen.error };
-                const dated = await baseQuery({
-                    url: `${PATHS.STUDENT_GROUPS}/${id}`,
-                    method: "PATCH",
-                    body: appendStudentGroupFormData({ paymentStartDate }),
-                });
-                return { data: { dateError: dated.error } };
+                return { data: (unfrozen.data ?? {}) as StudentGroupActionResponse };
             },
             invalidatesTags: [LIVE_MEMBERSHIPS, "group", "student", "studentFreeze"],
         }),

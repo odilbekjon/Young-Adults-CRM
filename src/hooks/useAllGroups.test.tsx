@@ -105,6 +105,23 @@ describe("useAllGroups", () => {
     expect(requests.map((r) => new URL(r.url).searchParams.get("tagId"))).toEqual(["tag-7", "tag-7"]);
   });
 
+  it("sends the status with every page it reads, and walks the pages of that answer", async () => {
+    const { requests, result } = setup(
+      (request) => jsonResponse({ data: [group(`p${pageOf(request)}`, "ARCHIVE")], meta: { totalPages: 2 } }),
+      { status: "ARCHIVE" },
+    );
+
+    await waitFor(() => expect(result.current.groups).toHaveLength(2));
+    expect(requests.map((r) => new URL(r.url).searchParams.get("status"))).toEqual(["ARCHIVE", "ARCHIVE"]);
+  });
+
+  it("sends no status when none is asked for", async () => {
+    const { requests, result } = setup(() => jsonResponse({ data: [group("g1")] }));
+
+    await waitFor(() => expect(result.current.groups).toHaveLength(1));
+    expect(new URL(requests[0].url).searchParams.has("status")).toBe(false);
+  });
+
   it("lets a page show page 1 at once: isFirstPageLoading ends before the later pages are in", async () => {
     const { result } = setup(async (request) => {
       if (pageOf(request) > 1) await new Promise((resolve) => setTimeout(resolve, 150));

@@ -104,6 +104,9 @@ export interface groupsRequest {
   tagId?: string;
   // Only the groups this teacher teaches (the teacher's profile list).
   teacherId?: string;
+  // Narrows the list on the server (the Groups page's Archive filter asks for
+  // ARCHIVE). Left out, every group comes back, whatever its status.
+  status?: string;
 }
 
 export interface groupsResponse {
@@ -419,11 +422,11 @@ export interface StudentGroupActionResponse {
   data?: unknown;
 }
 
-// What activateTrialStudentGroup / activateFrozenStudentGroup resolve with:
-// they only reject when the ACTIVATION itself failed. The follow-up step that
-// records the billing start date can fail on its own - the student is active by
-// then - and is reported here, so the caller can tell "activated, but the date
-// was not saved" apart from "could not activate".
+// What activateTrialStudentGroup resolves with: it only rejects when the
+// ACTIVATION itself failed. The follow-up step that records the billing start
+// date can fail on its own - the student is active by then - and is reported
+// here, so the caller can tell "activated, but the date was not saved" apart from
+// "could not activate". (Unfreezing has no such second step.)
 export interface ActivateStudentGroupResult {
   dateError?: import("@reduxjs/toolkit/query").FetchBaseQueryError;
 }
@@ -435,16 +438,16 @@ export interface ActivateTrialStudentGroupRequest {
   paymentStartDate: string;
 }
 
-// FROZEN -> ACTIVE: POST /student-groups/{id}/unfreeze {endDate}, then PATCH
-// /student-groups/{id} {paymentStartDate}. studentId + groupId locate the
-// membership's running freeze (GET /student-freezes) so the unfreeze never ends
-// before the freeze began; `fallbackFreezeStart` (the join date) stands in when
-// that lookup finds nothing.
+// FROZEN -> ACTIVE: POST /student-groups/{id}/unfreeze {endDate} and nothing
+// else (no paymentStartDate is sent). `endDate` is the day staff picked for the
+// freeze to end; studentId + groupId locate the membership's running freeze
+// (GET /student-freezes) so the unfreeze never ends before the freeze began, and
+// `fallbackFreezeStart` (the join date) stands in when that lookup finds nothing.
 export interface ActivateFrozenStudentGroupRequest {
   id: string;
   studentId: string;
   groupId: string;
-  paymentStartDate: string;
+  endDate: string;
   fallbackFreezeStart?: string;
 }
 

@@ -78,6 +78,16 @@ const renderPage = async () => {
   return stub;
 };
 
+// The roster first appears with every dot green (the members' rows are known, the
+// group's verdicts are not applied yet), then the verdicts turn the flagged
+// members red, then each member's own balance arrives and turns the ones in credit
+// green again. "Green" alone therefore proves nothing - it is also the first
+// frame - so every test starts by waiting for the real debtor to be red: that only
+// happens once the verdicts are in, and from then on a green dot means a balance
+// was read. (On a slow machine the first frame is all a bare "wait for green"
+// sees, which is what made the old version of these tests fail in CI.)
+const verdictsApplied = () => waitFor(() => expect(dotColorOf("Real Debtor")).toBe(RED));
+
 // The colour of the 8px dot in a student's roster row (list items only).
 const dotColorOf = (name: string): string => {
   const li = Array.from(document.querySelectorAll("li")).find((el) => (el.textContent ?? "").includes(name));
@@ -98,12 +108,14 @@ beforeEach(() => {
 describe("SingleGroup: the roster's debt dot", () => {
   it("is not red for a student whose balance is in credit, even if the group flag says they owe", async () => {
     await renderPage();
+    await verdictsApplied();
 
     await waitFor(() => expect(dotColorOf("Lazizbek Credit")).toBe(GREEN));
   });
 
   it("is not red for a student whose balance is 0 or only a fraction of a sum away from it", async () => {
     await renderPage();
+    await verdictsApplied();
 
     await waitFor(() => expect(dotColorOf("Fraction Residue")).toBe(GREEN));
     await waitFor(() => expect(dotColorOf("Exactly Zero")).toBe(GREEN));
@@ -111,6 +123,7 @@ describe("SingleGroup: the roster's debt dot", () => {
 
   it("stays red for a student who really owes", async () => {
     await renderPage();
+    await verdictsApplied();
 
     await waitFor(() => expect(dotColorOf("Lazizbek Credit")).toBe(GREEN));
     expect(dotColorOf("Real Debtor")).toBe(RED);
@@ -118,9 +131,14 @@ describe("SingleGroup: the roster's debt dot", () => {
 
   it("reads the balance only of the members the group flags as debtors", async () => {
     const { requests } = await renderPage();
+    await verdictsApplied();
 
+    // The balances are read three at a time, so the fourth request goes out a beat
+    // after the first three: wait for all of them rather than for the first dot.
+    const balancesRead = () =>
+      [...new Set(requests.filter((r) => /\/students\/\w+$/.test(pathOf(r))).map((r) => pathOf(r).split("/").pop()))].sort();
+    await waitFor(() => expect(balancesRead()).toEqual(["1", "2", "3", "4"])); // not student 5, who owes nothing
     await waitFor(() => expect(dotColorOf("Lazizbek Credit")).toBe(GREEN));
-    const read = requests.filter((r) => /\/students\/\w+$/.test(pathOf(r))).map((r) => pathOf(r).split("/").pop());
-    expect([...new Set(read)].sort()).toEqual(["1", "2", "3", "4"]); // not student 5, who owes nothing
+    expect(balancesRead()).toEqual(["1", "2", "3", "4"]);
   });
 });

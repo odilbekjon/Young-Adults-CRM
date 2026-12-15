@@ -52,6 +52,40 @@ describe("financeApi.paymentsRange", () => {
     expect(params.get("paymentMethodId")).toBe("m1");
     expect(params.get("page")).toBe("1");
     expect(params.get("limit")).toBe("1000");
+    // the students who left are in the registry too (Swagger: includeInactive)
+    expect(params.get("includeInactive")).toBe("true");
+  });
+
+  it("asks again without includeInactive when the backend refuses that parameter by name", async () => {
+    const store = createTestStore();
+    const all = [paymentJson("p1"), paymentJson("p2")];
+    const { requests } = stubFetch((request) =>
+      query(request).has("includeInactive")
+        ? jsonResponse({ success: false, error: ["property includeInactive should not exist"] }, { status: 400 })
+        : pagedBackend(all)(request),
+    );
+
+    const result = await store.dispatch(financeApi.endpoints.paymentsRange.initiate(NOVEMBER));
+
+    expect(result.error).toBeUndefined();
+    expect(result.data?.rows.map((r) => r.id)).toEqual(["p1", "p2"]);
+    // refused once, then the same page without it - at the same page size
+    expect(requests.map((r) => [query(r).has("includeInactive"), query(r).get("limit")])).toEqual([[true, "1000"], [false, "1000"]]);
+  });
+
+  it("still loads the list when the backend rejects every request that carries includeInactive without naming it", async () => {
+    const store = createTestStore();
+    const all = [paymentJson("p1")];
+    stubFetch((request) =>
+      query(request).has("includeInactive")
+        ? jsonResponse({ success: false, error: ["Bad Request"] }, { status: 400 })
+        : pagedBackend(all)(request),
+    );
+
+    const result = await store.dispatch(financeApi.endpoints.paymentsRange.initiate(NOVEMBER));
+
+    expect(result.error).toBeUndefined();
+    expect(result.data?.rows.map((r) => r.id)).toEqual(["p1"]);
   });
 
   it("normalizes each row like the paged list does", async () => {
@@ -251,6 +285,34 @@ describe("financeApi.paymentsRange", () => {
 
 const outflowJson = (id: string, amount: number, methodId: string | null, methodName = "") => ({
   id, amount, paymentMethod: methodId ? { id: methodId, name: methodName } : null,
+});
+
+describe("financeApi.debtorsRange", () => {
+  // A row of GET /finance/debtors as Swagger shows it: one per student and group.
+  const debtorJson = (over: Record<string, unknown> = {}) => ({
+    id: "s1_g1", month: "2026-12-01T05:00:00+05:00", amount: 300_000, paidAmount: 100_000, debtAmount: 200_000, status: "PENDING",
+    student: { id: "s1", name: "Ali", phone: "+998901112233" }, group: { id: "g1", name: "IELTS 1", courseName: "IELTS" },
+    paymentHistory: [], ...over,
+  });
+
+  it("reads what the row still owes (debtAmount), not the month's charge a part payment leaves bigger", async () => {
+    const store = createTestStore();
+    stubFetch(() => jsonResponse({ success: true, data: [debtorJson()], meta: meta(1, 1, 1000) }));
+
+    const result = await store.dispatch(financeApi.endpoints.debtorsRange.initiate({ branchId: "b1" }));
+
+    expect(result.error).toBeUndefined();
+    expect(result.data?.rows[0]).toMatchObject({ studentId: "s1", name: "Ali", groupId: "g1", balance: 200_000 });
+  });
+
+  it("still reads the older shape: a signed balance on the row", async () => {
+    const store = createTestStore();
+    stubFetch(() => jsonResponse({ success: true, data: [{ id: "r1", studentId: "s1", name: "Ali", phone: "+998901112233", balance: -150_000, groups: [] }], meta: meta(1, 1, 1000) }));
+
+    const result = await store.dispatch(financeApi.endpoints.debtorsRange.initiate({ branchId: "b1" }));
+
+    expect(result.data?.rows[0].balance).toBe(-150_000);
+  });
 });
 
 describe("financeApi.financeOutflows", () => {

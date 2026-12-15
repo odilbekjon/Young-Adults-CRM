@@ -460,3 +460,70 @@ describe("Debtors: errors", () => {
     await waitForRows(["Jasur Aliyev", "Malika Karimova", "Bobur Ismoilov", "Nilufar Qodirova"]);
   });
 });
+
+describe("Debtors: the balances of the page come in bulk", () => {
+  const isStudentList = (r: SentRequest) => r.method === "GET" && new URL(r.url).pathname.endsWith("/students");
+  const studentReads = (requests: SentRequest[]) =>
+    requests.filter((r) => r.method === "GET" && /\/students\/[^/]+$/.test(new URL(r.url).pathname)).map((r) => new URL(r.url).pathname.split("/").pop());
+
+  // GET /students?financeStatus=DEBTOR as the backend answers it: the students it calls debtors,
+  // each with their own balance. `fail` stands for the request failing.
+  const withStudentList = (rows: Array<{ id: string; balance: number }>, { fail = false } = {}) => (request: SentRequest) => {
+    if (isStudentList(request)) {
+      if (fail) return jsonResponse({ success: false, error: ["boom"] }, { status: 500 });
+      return jsonResponse({ success: true, data: rows, meta: { total: rows.length, page: 1, limit: 1000, totalPages: 1 } });
+    }
+    return answer(request);
+  };
+
+  it("reads the balances from ONE list of the debtors, not one GET /students/{id} per row", async () => {
+    const { requests } = stubFetch(withStudentList([
+      { id: "s1", balance: -510_000 }, { id: "s2", balance: -300_000 }, { id: "s3", balance: -150_000 }, { id: "s5", balance: -20_000 },
+    ]));
+    renderPage();
+
+    await waitForRows(["Jasur Aliyev", "Malika Karimova", "Bobur Ismoilov", "Nilufar Qodirova"]);
+    // the list's own figure for s1 (510 000) is the one shown, not the debtors endpoint's 500 000
+    await waitForTotal(510_000 + 300_000 + 150_000 + 20_000);
+    expect(studentReads(requests)).toEqual([]);
+    const lists = requests.filter(isStudentList);
+    expect(lists).toHaveLength(1);
+    expect(new URL(lists[0].url).searchParams.get("financeStatus")).toBe("DEBTOR");
+  });
+
+  it("reads one by one only the debtors the list does not have", async () => {
+    // s3's balance is not a debt on the student list: it is asked for by id, as before
+    const { requests } = stubFetch(withStudentList([
+      { id: "s1", balance: -500_000 }, { id: "s2", balance: -300_000 }, { id: "s5", balance: -20_000 },
+    ]));
+    renderPage();
+
+    await waitForRows(["Jasur Aliyev", "Malika Karimova", "Bobur Ismoilov", "Nilufar Qodirova"]);
+    await waitForTotal(970_000);
+    expect(studentReads(requests)).toEqual(["s3"]);
+  });
+
+  it("falls back to reading every row by id when the list cannot be loaded", async () => {
+    const { requests } = stubFetch(withStudentList([], { fail: true }));
+    renderPage();
+
+    await waitForRows(["Jasur Aliyev", "Malika Karimova", "Bobur Ismoilov", "Nilufar Qodirova"]);
+    await waitForTotal(970_000);
+    expect(studentReads(requests).sort()).toEqual(["s1", "s2", "s3", "s5"]);
+  });
+
+  it("does not read a balance again for every page turn", async () => {
+    debtors = Array.from({ length: 45 }, (_, i) => debtor(`n${i + 1}`, `Debtor ${String(i + 1).padStart(2, "0")}`, `+99890${String(2000000 + i)}`, 100_000, [IELTS]));
+    const { requests } = stubFetch(withStudentList(debtors.map((d) => ({ id: d.studentId, balance: d.balance }))));
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText("1–20 of 45")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "2" }));
+    await waitFor(() => expect(screen.getByText("21–40 of 45")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "3" }));
+    await waitFor(() => expect(screen.getByText("41–45 of 45")).toBeTruthy());
+
+    expect(studentReads(requests)).toEqual([]);
+    expect(requests.filter(isStudentList)).toHaveLength(1);
+  });
+});

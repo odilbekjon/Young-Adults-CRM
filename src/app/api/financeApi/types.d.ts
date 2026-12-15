@@ -276,6 +276,10 @@ export interface FinanceListQueryArgs {
   search?: string;
   categoryId?: string;
   paymentMethodId?: string;
+  // Swagger (GET /finance/payments, GET /finance/debtors): "Chiqib ketgan (faol bo'lmagan)
+  // talabalarni ham qo'shish" - include the students who left too. Without it the list is
+  // read to be the active students' rows only.
+  includeInactive?: boolean;
 }
 
 export interface FinanceListMeta {

@@ -83,6 +83,10 @@ const INCOMPLETE_PAYMENTS = "INCOMPLETE_PAYMENTS";
 const isPageSizeRejection = (error: FetchBaseQueryError | undefined): boolean =>
     error?.status === 400 || error?.status === 422;
 
+// A 400/422 whose message names the query parameter: the backend does not take it.
+const refusesParam = (error: FetchBaseQueryError | undefined, param: string): boolean =>
+    isPageSizeRejection(error) && JSON.stringify((error as { data?: unknown })?.data ?? "").includes(param);
+
 // How many payments the period holds when paymentsRange refused to load them
 // all (see PAYMENTS_RANGE_MAX_ROWS); null for any other outcome.
 export const getTooManyPaymentsTotal = (error: unknown): number | null => {
@@ -217,7 +221,9 @@ const normalizeDebtorRow = (raw: unknown, index: number): DebtorRow => {
         groupId,
         groupName,
         groups,
-        balance: asMoney(obj.balance ?? obj.debt ?? obj.amount),
+        // `debtAmount` (Swagger sample: amount 207692, paidAmount 0, debtAmount 207692) is what the
+        // row still owes; `amount` is the month's charge, which a part payment leaves bigger.
+        balance: asMoney(obj.balance ?? obj.debtAmount ?? obj.debt ?? obj.amount),
         status: obj.status ? asString(obj.status) : null,
     };
 };
@@ -249,6 +255,7 @@ const buildFinanceListQueryString = (args: FinanceListQueryArgs): string => {
     if (args.search) qs.set("search", args.search);
     if (args.categoryId) qs.set("categoryId", args.categoryId);
     if (args.paymentMethodId) qs.set("paymentMethodId", args.paymentMethodId);
+    if (args.includeInactive) qs.set("includeInactive", "true");
     return qs.toString();
 };
 
@@ -853,15 +860,29 @@ export const financeApi = baseApi.injectEndpoints({
         // silently shortened result.
         paymentsRange: builder.query<PaymentsRangeResult, PaymentsRangeQueryArgs>({
             queryFn: async (args, _api, _extra, fetchWithBQ) => {
+                // The registry holds the payments of the students who LEFT too, but the backend
+                // leaves them out unless asked (`includeInactive`) - a payment taken from a student
+                // who was archived since would vanish from the list and from every sum made of it.
+                // A backend that refuses the parameter is asked again without it.
+                let includeInactive = true;
                 const fetchPage = (page: number, limit: number) =>
-                    fetchWithBQ({ url: `${PATHS.PAYMENTS}?${buildFinanceListQueryString({ ...args, page, limit })}`, method: "GET" });
+                    fetchWithBQ({ url: `${PATHS.PAYMENTS}?${buildFinanceListQueryString({ ...args, page, limit, includeInactive })}`, method: "GET" });
                 type PageBody = { data?: unknown; meta?: unknown } | undefined;
 
                 let limit = PAYMENTS_RANGE_PAGE_SIZES[0];
                 let first = await fetchPage(1, limit);
+                if (includeInactive && refusesParam(first.error, "includeInactive")) {
+                    includeInactive = false;
+                    first = await fetchPage(1, limit);
+                }
                 for (const smaller of PAYMENTS_RANGE_PAGE_SIZES.slice(1)) {
                     if (!isPageSizeRejection(first.error)) break;
                     limit = smaller;
+                    first = await fetchPage(1, limit);
+                }
+                // Still refused at the smallest page: the new parameter may be what it objects to.
+                if (includeInactive && isPageSizeRejection(first.error)) {
+                    includeInactive = false;
                     first = await fetchPage(1, limit);
                 }
                 if (first.error) return { error: first.error };

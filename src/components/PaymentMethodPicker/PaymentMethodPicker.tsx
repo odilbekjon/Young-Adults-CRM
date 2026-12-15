@@ -33,14 +33,16 @@ export const PaymentMethodPicker = ({ value, onChange, loadingLabel, errorLabel,
   const { data, isFetching, isError } = usePaymentMethodsQuery();
   const methods = data ?? [];
 
-  const { data: branchesData } = useAllBranchesQuery();
+  // The branches are only the choices of the add/edit-method popup, so they are asked for
+  // when it is open - not on every drawer that merely shows the payment methods.
+  const [open, setOpen] = useState(false);
+  const { data: branchesData } = useAllBranchesQuery(undefined, { skip: !open });
   const branches = (branchesData?.data ?? []).filter((b) => b.status === "ACTIVE");
   const [createPaymentMethod, { isLoading: isCreating }] = useCreatePaymentMethodMutation();
   const [updatePaymentMethod, { isLoading: isUpdating }] = useUpdatePaymentMethodMutation();
   const [deletePaymentMethod, { isLoading: isDeleting }] = useDeletePaymentMethodMutation();
   const headerBranchId = useSelector((s: RootState) => s.branch.selectedBranchId);
 
-  const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");

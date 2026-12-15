@@ -18,6 +18,7 @@ import { useToast } from "../../../../Context/ToastContext";
 import { extractApiError } from "../../../../utils/extractApiError";
 import { DatePickerField } from "../../../SingleGroup/DatePickerField";
 import { formatUZS, submitOnEnter } from "../../../../utils";
+import { useDebtorBalances } from "../../../../hooks/useDebtorBalances";
 import { useStudentBalances } from "../../../../hooks/useStudentBalances";
 import type { RootState } from "../../../../app/store";
 import { useBranch } from "../../../../Context/BranchContext";
@@ -129,7 +130,16 @@ export const Debtors = () => {
   // profile. Rows whose real balance turns out not to be a debt are dropped, and
   // so are rows whose own debt falls outside the debt amount asked for (the
   // filter itself works on the figure the list states, which can differ).
-  const ownBalances = useStudentBalances(pageRows.map((d) => d.studentId ?? ""));
+  // The balances come in bulk - ONE list of the students GET /students calls debtors, not
+  // one GET /students/{id} per row on screen (20-50 requests a page turn). Whoever is
+  // not in that list (a positive balance, an archived student, or the list failed) is
+  // read the old way, by id; `data` is the refresh key: the list is reloaded after a
+  // payment or a debt edit, and the balances read one by one before it are read again.
+  const bulk = useDebtorBalances({ branchId: branchId ?? undefined, skip: !data });
+  const pageStudentIds = pageRows.map((d) => d.studentId ?? "");
+  const notInBulk = bulk.settled ? pageStudentIds.filter((id) => id && !(id in bulk.balances)) : [];
+  const readOneByOne = useStudentBalances(notInBulk, !bulk.settled, data);
+  const ownBalances = useMemo(() => ({ ...readOneByOne, ...bulk.balances }), [readOneByOne, bulk.balances]);
   const debtOf = (d: DebtorRow) => {
     const own = d.studentId ? ownBalances[d.studentId] : undefined;
     return own !== undefined ? Math.max(0, -own) : listedDebtOf(d);

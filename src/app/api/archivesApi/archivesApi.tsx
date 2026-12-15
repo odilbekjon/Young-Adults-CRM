@@ -74,22 +74,47 @@ const entityIdOf = (r: Row): string => {
   return nested ?? text(r.id) ?? text(r.userId) ?? "";
 };
 
-// GET /archives' response schema isn't published (Swagger only expands the
-// request), so each row is normalized defensively over the field names the
-// backend might use — same approach as groupsApi's normalizeStudentGroupRecord.
+// GET /archives' response schema isn't published, but a real STUDENT row
+// (Swagger "Try it out", 2026-12-15) reads: id, name, phone, role, branch (a
+// name), balance, leaveReason (the Reason record's name), leaveReasonId,
+// leaveNote (the free text), reason (the SAME free text again), reasonId,
+// archivedBy, archivedAt, deletedBy, deletedByName, deletedById, deletedAt -
+// archivedBy and deletedByName were null there and only deletedById was set.
+// A row with those leave fields is read from them; any other shape goes through
+// the defensive field-name search below (same approach as groupsApi's
+// normalizeStudentGroupRecord).
 const normalizeArchiveRecord = (r: Row): ArchiveRecord => {
-  const reasonRaw = firstOf(r, ["reason", "reasonName", "archiveReason", "archivedReason", "removalReason", "statusReason"]);
+  const hasLeaveFields = "leaveNote" in r || "leaveReason" in r;
+  const reasonRaw = hasLeaveFields
+    ? r.leaveReason
+    : firstOf(r, ["reason", "reasonName", "archiveReason", "archivedReason", "removalReason", "statusReason"]);
   let reasonName = refName(reasonRaw);
-  let comment = text(firstOf(r, ["comment", "reasonComment", "archiveComment", "archivedComment", "note", "notes", "remark", "description"]));
+  let comment = hasLeaveFields
+    ? text(r.leaveNote)
+    : text(firstOf(r, ["comment", "reasonComment", "archiveComment", "archivedComment", "note", "notes", "remark", "description"]));
 
-  if (reasonName && !comment && typeof reasonRaw === "string" && reasonName.includes(SEPARATOR)) {
+  if (hasLeaveFields) {
+    // The UI sends "<reason name> — <comment>" as the free text, so the note can
+    // start with the reason's own name, or carry both halves when no reason
+    // record is attached.
+    if (reasonName && comment?.startsWith(reasonName + SEPARATOR)) {
+      comment = comment.slice(reasonName.length + SEPARATOR.length).trim() || null;
+    } else if (!reasonName && comment?.includes(SEPARATOR)) {
+      const at = comment.indexOf(SEPARATOR);
+      reasonName = comment.slice(0, at).trim() || null;
+      comment = comment.slice(at + SEPARATOR.length).trim() || null;
+    }
+  } else if (reasonName && !comment && typeof reasonRaw === "string" && reasonName.includes(SEPARATOR)) {
     const at = reasonName.indexOf(SEPARATOR);
     comment = reasonName.slice(at + SEPARATOR.length).trim() || null;
     reasonName = reasonName.slice(0, at).trim() || null;
   }
 
-  const reasonId = text(r.reasonId) ?? refId(reasonRaw);
-  const byRaw = firstOf(r, ["archivedBy", "archivedByName", "archivedByUser", "processedBy", "updatedBy", "modifiedBy", "actor", "staff"]);
+  const reasonId = text(r.leaveReasonId) ?? text(r.reasonId) ?? refId(reasonRaw);
+  const byRaw = firstOf(r, [
+    "archivedBy", "archivedByName", "archivedByUser", "deletedByName", "deletedBy",
+    "processedBy", "updatedBy", "modifiedBy", "actor", "staff",
+  ]);
   const byName = refName(byRaw);
   const branchRaw = firstOf(r, ["branch", "branchName"]);
   const branchName = refName(branchRaw);
@@ -106,6 +131,9 @@ const normalizeArchiveRecord = (r: Row): ArchiveRecord => {
     reasonId,
     comment,
     archivedBy: byName ? { id: refId(byRaw) ?? "", name: byName } : null,
+    // A name-less row still says WHO by id (deletedById); the page resolves it
+    // against the staff list.
+    archivedById: text(r.archivedById) ?? text(r.deletedById) ?? refId(byRaw),
     archivedAt: text(firstOf(r, ["archivedAt", "archivedDate", "archived_at", "deletedAt", "statusChangedAt", "updatedAt"])),
   };
 };

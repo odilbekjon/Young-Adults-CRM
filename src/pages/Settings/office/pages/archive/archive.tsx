@@ -29,7 +29,7 @@ import {
 } from "../../../../../app/api/groupsApi/groupsApi";
 import { useToggleStudentStatusMutation, useDeleteStudentMutation } from "../../../../../app/api/studentsApi";
 import { useToggleTeacherStatusMutation, useDeleteTeacherMutation } from "../../../../../app/api/teachersApi";
-import { useToggleStaffUserStatusMutation, useDeleteStaffUserMutation } from "../../../../../app/api/usersApi";
+import { useToggleStaffUserStatusMutation, useDeleteStaffUserMutation, useStaffUsersSelectQuery } from "../../../../../app/api/usersApi";
 import { useToast } from "../../../../../Context/ToastContext";
 import { extractApiError } from "../../../../../utils";
 import type { RootState } from "../../../../../app/store";
@@ -142,6 +142,10 @@ export const Archive = () => {
   // Some rows reference the reason by id only — resolve its name from the
   // same list the filter dropdown uses.
   const reasonNameById = new Map((reasonOptions ?? []).map((r) => [r.id, r.name]));
+  // GET /archives names who archived the record by id only (deletedById) — the
+  // name comes from the branch's staff list, as on the Student left page.
+  const { data: staffOptions } = useStaffUsersSelectQuery(selectedBranchId ?? "", { skip: !selectedBranchId });
+  const staffNameById = new Map((staffOptions ?? []).map((s) => [s.id, s.name]));
 
   // ── Restore / permanent delete for archived records ─────────────────────────
   // An archive row can be a student, a teacher, or staff (ADMIN/SUPERADMIN) —
@@ -583,7 +587,9 @@ export const Archive = () => {
                   </td>
                   <td className="px-4 py-3 text-gray-500 dark:text-[var(--color-text-secondary)] text-sm max-w-[240px] break-words">{r.comment}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <div className="text-gray-600 dark:text-[var(--color-text-secondary)] text-sm">{r.archivedBy?.name}</div>
+                    <div className="text-gray-600 dark:text-[var(--color-text-secondary)] text-sm">
+                      {r.archivedBy?.name || (r.archivedById ? staffNameById.get(r.archivedById) : "") || ""}
+                    </div>
                     <div className="text-gray-400 dark:text-[var(--color-text-muted)] text-xs">{formatArchivedAt(r.archivedAt)}</div>
                   </td>
                   <td className="px-4 py-3">

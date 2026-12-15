@@ -297,6 +297,13 @@ export const StudentLeft = () => {
     [reasonOptions]
   );
 
+  // The membership row names the staff member by id only (updatedById), so the
+  // name comes from the same staff list the "Staff" filter is built from.
+  const staffNameById = useMemo(
+    () => new Map((staffOptions ?? []).map((s) => [s.id, s.name])),
+    [staffOptions]
+  );
+
   const freezesByMembership = useMemo(() => {
     const map = new Map<string, StudentFreezeRecord[]>();
     const push = (key: string, f: StudentFreezeRecord) => map.set(key, [...(map.get(key) ?? []), f]);
@@ -333,11 +340,11 @@ export const StudentLeft = () => {
             // itself is referenced by reasonId, so prefer its real name.
             reason: (m.reasonId && reasonNameById.get(m.reasonId)) || m.reason || "—",
             comment: m.comment ?? "—",
-            staff: m.processedBy ?? "—",
+            staff: m.processedBy || (m.processedById ? staffNameById.get(m.processedById) : undefined) || "—",
             staffTime: m.exitedAt ?? m.updatedAt ?? "—",
           };
         }),
-    [studentGroupsData, groupById, freezesByMembership, reasonNameById]
+    [studentGroupsData, groupById, freezesByMembership, reasonNameById, staffNameById]
   );
 
   const COURSES = useMemo(() => [...new Set(branchCourses.map((c) => c.name))], [branchCourses]);

@@ -243,7 +243,47 @@ describe("groupsApi.studentGroups", () => {
       reasonId: "r1",
       comment: null,
       processedBy: null,
+      processedById: null,
     });
+  });
+
+  // A real row carries exitType, finalDebt, leaveReasonId, leaveNote and
+  // updatedById (GET /archives names the same pair leaveReasonId/leaveNote).
+  it("reads the reason, note and staff member of a left row from the leave fields", async () => {
+    const { data } = await load({
+      data: [
+        {
+          id: "sg2",
+          status: "INACTIVE",
+          exitedAt: "2026-12-10T10:00:00+05:00",
+          exitType: "LEFT",
+          finalDebt: null,
+          leaveReasonId: "reason-9",
+          leaveNote: "Moved to another city",
+          updatedById: "user-7",
+          student: { id: "s2", name: "Vali", phone: "+998900000000" },
+          group: { id: "g2", name: "B1" },
+        },
+      ],
+    });
+
+    expect(data?.rows[0]).toMatchObject({
+      studentName: "Vali",
+      groupName: "B1",
+      status: "INACTIVE",
+      reasonId: "reason-9",
+      comment: "Moved to another city",
+      processedById: "user-7",
+      processedBy: null,
+    });
+  });
+
+  it("keeps the leave fields empty for a row that was never left", async () => {
+    const { data } = await load({
+      data: [{ id: "sg3", status: "ACTIVE", leaveReasonId: null, leaveNote: null, updatedById: null }],
+    });
+
+    expect(data?.rows[0]).toMatchObject({ reasonId: null, comment: null, processedById: null });
   });
 
   it("reads a nested student and group object", async () => {

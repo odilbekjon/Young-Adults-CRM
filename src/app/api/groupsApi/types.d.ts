@@ -355,15 +355,18 @@ export interface StudentGroupRecord {
   updatedAt: string | null;
   // GET /student-groups' Responses section isn't expanded in Swagger (same
   // situation as the rest of this file), so these are modeled defensively —
-  // same approach archivesApi/types.d.ts takes for ArchiveRecord. reason/
-  // reasonId mirror the field names UpdateStudentGroupStatusRequest already
-  // sends when a membership is moved to INACTIVE/DELETED, which is the
-  // strongest evidence available for what the read side calls them; verify
-  // against a real response and adjust once the schema is confirmed.
+  // same approach archivesApi/types.d.ts takes for ArchiveRecord. A real row
+  // (2026-12-14, an ACTIVE membership, so every value was null) carries
+  // exitType, finalDebt, leaveReasonId, leaveNote and updatedById, and
+  // GET /archives names the same pair leaveReasonId/leaveNote: those are read
+  // first (reasonId, comment, processedById). reason/processedBy stay as
+  // fallbacks for a response that sends a name directly. updatedById is the
+  // LAST editor of the row, not necessarily who removed the student.
   reason: string | null;
   reasonId: string | null;
   comment: string | null;
   processedBy: string | null;
+  processedById: string | null;
 }
 
 export interface StudentGroupsRequest {

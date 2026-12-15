@@ -398,13 +398,14 @@ export interface FreezeStudentGroupRequest {
   startDate: string;
   endDate?: string;
   reason?: string;
-  // The "Recalculate the balance" checkbox of the freeze dialog. NOT in
-  // Swagger yet - the backend has to implement it (see FREEZE_RECALCULATE_FIELD
-  // in groupsApi): bill only the days studied BEFORE startDate and drop the
-  // charge for the frozen days, so a student frozen on the day billing started
-  // ends with 0 owed. Only `true` goes on the wire (multipart `false` is
-  // skipped, like every boolean on these endpoints).
-  recalculateBalance?: boolean;
+  // The "Recalculate the balance" checkbox of the freeze dialog. Swagger names
+  // the multipart field `recalculate` (boolean): "true - no debt is calculated
+  // for the frozen days, false - debt is written for the frozen days too". It
+  // was sent as `recalculateBalance` until 2026-12-15, a name the backend does
+  // not read. Only `true` goes on the wire (multipart `false` is skipped, like
+  // every boolean on these endpoints), so what the backend does when the field
+  // is missing is its own default - not confirmed.
+  recalculate?: boolean;
 }
 
 // POST /student-groups/{id}/unfreeze — same membership id as freeze.

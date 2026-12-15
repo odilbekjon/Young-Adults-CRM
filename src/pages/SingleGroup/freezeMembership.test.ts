@@ -15,20 +15,20 @@ const triggerThatAnswers = (...answers: Array<"ok" | unknown>) => {
 
 describe("refusesRecalculateField", () => {
   it("recognises a validation refusal that names the field", () => {
-    expect(refusesRecalculateField(rejection(400, "property recalculateBalance should not exist"))).toBe(true);
-    expect(refusesRecalculateField(rejection(422, ["recalculateBalance must be a boolean"]))).toBe(true);
+    expect(refusesRecalculateField(rejection(400, "property recalculate should not exist"))).toBe(true);
+    expect(refusesRecalculateField(rejection(422, ["recalculate must be a boolean value"]))).toBe(true);
   });
 
   it("does not treat any other failure as one", () => {
     expect(refusesRecalculateField(rejection(400, "startDate must be a date"))).toBe(false);
-    expect(refusesRecalculateField(rejection(500, "recalculateBalance blew up"))).toBe(false);
+    expect(refusesRecalculateField(rejection(500, "recalculate blew up"))).toBe(false);
     expect(refusesRecalculateField({ status: "FETCH_ERROR" })).toBe(false);
     expect(refusesRecalculateField(undefined)).toBe(false);
   });
 });
 
 describe("freezeMembership", () => {
-  const request = { id: "sg1", startDate: "2026-06-01", recalculateBalance: true };
+  const request = { id: "sg1", startDate: "2026-06-01", recalculate: true };
 
   it("sends the freeze once, checkbox included, when the backend accepts it", async () => {
     const { trigger, calls } = triggerThatAnswers("ok");
@@ -39,11 +39,11 @@ describe("freezeMembership", () => {
   });
 
   it("freezes again without the field when the backend refuses it by name", async () => {
-    const { trigger, calls } = triggerThatAnswers(rejection(400, "property recalculateBalance should not exist"), "ok");
+    const { trigger, calls } = triggerThatAnswers(rejection(400, "recalculate must be a boolean value"), "ok");
 
     await expect(freezeMembership(trigger, request)).resolves.toEqual({ recalculateIgnored: true });
 
-    expect(calls).toEqual([request, { id: "sg1", startDate: "2026-06-01", recalculateBalance: undefined }]);
+    expect(calls).toEqual([request, { id: "sg1", startDate: "2026-06-01", recalculate: undefined }]);
   });
 
   it("does not retry another kind of failure", async () => {
@@ -56,7 +56,7 @@ describe("freezeMembership", () => {
   });
 
   it("does not retry when the checkbox was not ticked", async () => {
-    const failure = rejection(400, "property recalculateBalance should not exist");
+    const failure = rejection(400, "recalculate must be a boolean value");
     const { trigger } = triggerThatAnswers(failure);
 
     await expect(freezeMembership(trigger, { id: "sg1", startDate: "2026-06-01" })).rejects.toBe(failure);
@@ -66,7 +66,7 @@ describe("freezeMembership", () => {
 
   it("reports a second failure of the retried freeze", async () => {
     const second = rejection(409, "Student is already frozen");
-    const { trigger } = triggerThatAnswers(rejection(400, "property recalculateBalance should not exist"), second);
+    const { trigger } = triggerThatAnswers(rejection(400, "recalculate must be a boolean value"), second);
 
     await expect(freezeMembership(trigger, request)).rejects.toBe(second);
   });

@@ -1667,12 +1667,12 @@ export const StudentProfile = () => {
     }
     try {
       // The dialog's "Recalculate the balance" checkbox is sent as
-      // `recalculateBalance` (only when ticked) - see freezeMembership.
+      // `recalculate` (only when ticked) - see freezeMembership.
       const { recalculateIgnored } = await freezeMembership(freezeStudentGroup, {
         id: realId,
         startDate: freezeData.startDate,
         reason: freezeData.reason.trim() || undefined,
-        recalculateBalance: freezeData.recalculateBalance || undefined,
+        recalculate: freezeData.recalculateBalance || undefined,
       });
       if (recalculateIgnored) toast.showToast("Group membership frozen, but the balance was not recalculated: the server does not support this yet", "warning");
       else toast.success("Group membership frozen");

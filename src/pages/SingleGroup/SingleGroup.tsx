@@ -787,9 +787,9 @@ export const SingleGroup = () => {
       // POST /student-groups/{id}/freeze (Swagger): {id} is the membership's
       // own id (StudentGroupRecord.id), not the student id — startDate is
       // required. The "Recalculate the balance" checkbox goes along as
-      // `recalculateBalance` (only when ticked): the backend has to bill just
-      // the days before startDate and drop the frozen days' charge, so a student
-      // frozen on the day billing began owes nothing. The membership's real
+      // `recalculate` (only when ticked): the backend then calculates no debt
+      // for the frozen days, so a student frozen on the day billing began owes
+      // nothing. The membership's real
       // status (FROZEN) comes back through the studentGroup/group tag
       // invalidation and combinedStudents' overlay — no local optimistic patch,
       // same pattern as handleRestoreConfirm/handleBackToTrialLesson.
@@ -797,7 +797,7 @@ export const SingleGroup = () => {
         id: studentGroupId,
         startDate: data.startDate,
         reason: data.reason.trim() || undefined,
-        recalculateBalance: data.recalculateBalance || undefined,
+        recalculate: data.recalculateBalance || undefined,
       });
       if (recalculateIgnored) toast.showToast(t("singleGroup.freezeModal.toast.notRecalculated"), "warning");
       else toast.success(t("singleGroup.freezeModal.toast.success"));

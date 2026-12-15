@@ -622,21 +622,23 @@ describe("normalizeHistory", () => {
 });
 
 describe("groupsApi freeze: the recalculate-balance checkbox", () => {
-  it("sends recalculateBalance=true when it is ticked, and nothing when it is not", async () => {
+  // Swagger names the multipart field `recalculate`; `recalculateBalance` (the
+  // old name) is not read by the backend.
+  it("sends recalculate=true when it is ticked, and nothing when it is not", async () => {
     vi.spyOn(console, "info").mockImplementation(() => {});
     const store = createTestStore();
     const { requests } = stubFetch(() => jsonResponse({ success: true }));
 
     await store.dispatch(
-      groupsApi.endpoints.freezeStudentGroup.initiate({ id: "sg1", startDate: "2026-06-01", recalculateBalance: true }),
+      groupsApi.endpoints.freezeStudentGroup.initiate({ id: "sg1", startDate: "2026-06-01", recalculate: true }),
     );
     await store.dispatch(
-      groupsApi.endpoints.freezeStudentGroup.initiate({ id: "sg1", startDate: "2026-06-01", recalculateBalance: false }),
+      groupsApi.endpoints.freezeStudentGroup.initiate({ id: "sg1", startDate: "2026-06-01", recalculate: false }),
     );
 
     expect(await readFormData(requests[0])).toEqual([
       ["startDate", "2026-06-01"],
-      ["recalculateBalance", "true"],
+      ["recalculate", "true"],
     ]);
     expect(await readFormData(requests[1])).toEqual([["startDate", "2026-06-01"]]);
   });

@@ -744,11 +744,11 @@ export const groupsApi = baseApi.injectEndpoints({
             transformResponse: (response: unknown) => normalizeStudentGroupRecord(pickStudentGroupRow(response), 0),
             providesTags: ["studentGroup", LIVE_MEMBERSHIPS],
         }),
-        // POST /student-groups/{id}/freeze. `recalculateBalance` (the dialog's
-        // checkbox) rides along as a multipart field when it is ticked: the
-        // backend must then bill only the days BEFORE startDate and drop the
-        // charge of the frozen days (a student frozen on the day billing began
-        // owes nothing). Until the backend reads it, ticking it changes nothing.
+        // POST /student-groups/{id}/freeze (Swagger: multipart, startDate
+        // required, endDate, reason, `recalculate`). `recalculate` (the dialog's
+        // checkbox) rides along when it is ticked: the backend then does not
+        // calculate debt for the frozen days (a student frozen on the day billing
+        // began owes nothing).
         freezeStudentGroup: builder.mutation<StudentGroupActionResponse, FreezeStudentGroupRequest>({
             query: ({ id, ...fields }) => ({
                 url: `${PATHS.STUDENT_GROUPS}/${id}/freeze`,

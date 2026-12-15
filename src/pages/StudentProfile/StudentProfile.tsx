@@ -1390,10 +1390,6 @@ export const StudentProfile = () => {
     });
     return map;
   }, [studentGroupRecords]);
-  const realStudentGroupIdByGroupId = useMemo(
-    () => new Map([...membershipRowByGroupId].map(([groupId, row]) => [groupId, row.id])),
-    [membershipRowByGroupId]
-  );
 
   const [updateStudent, { isLoading: isSavingStudent }] = useUpdateStudentMutation();
   const { leaveGroup, archiveStudent: archiveStudentFlow, deleteStudent: deleteStudentFlow } = useArchiveStudent();
@@ -1660,9 +1656,11 @@ export const StudentProfile = () => {
   // profile instead of that group's roster.
   const handleFreezeGroupConfirm = async (freezeData: { reason: string; startDate: string; recalculateBalance: boolean }) => {
     if (!freezeTarget) return;
-    // freezeTarget.id is the group's id (see realStudentGroupIdByGroupId's
-    // comment above), not the membership row id this call needs.
-    const realId = realStudentGroupIdByGroupId.get(freezeTarget.id);
+    // freezeTarget.id is the group's id (see the comment on GET /students/{id}/groups
+    // above), not the membership row id this call needs - and the LIVE
+    // row of it, as unfreezing and activating a trial take (an ended row of the
+    // same group can be the newest one the cached list has).
+    const realId = await resolveLiveMembershipId(freezeTarget.id);
     if (!realId) {
       toast.error("Failed to freeze: membership not found");
       return;
@@ -1704,6 +1702,28 @@ export const StudentProfile = () => {
       /* fall through to the cached row */
     }
     return cached?.id;
+  };
+
+  // The ENDED (INACTIVE / DELETED) row of a group, for putting the student back in it.
+  // The cached list is read without a `status`, which is not trusted to carry the ended
+  // rows, so when it has none for this group they are asked for explicitly - by student
+  // and status, the combination confirmed to work (groupId + an archived status is not).
+  // Never the live row of the group: restoring must not reset a membership that runs.
+  const resolveEndedMembershipId = async (groupId: string): Promise<string | undefined> => {
+    const cached = membershipRowByGroupId.get(groupId);
+    if (cached && !isLiveMembershipStatus(cached.status)) return cached.id;
+    for (const status of ["INACTIVE", "DELETED"] as const) {
+      try {
+        const found = await fetchMemberships({ studentId: student.uid, status, limit: 200 }).unwrap();
+        const ended = found.rows
+          .filter((r) => r.groupId === groupId && (!r.studentId || r.studentId === student.uid))
+          .sort((x, y) => (y.createdAt ?? "").localeCompare(x.createdAt ?? ""));
+        if (ended[0]?.id) return ended[0].id;
+      } catch {
+        /* try the next status */
+      }
+    }
+    return undefined;
   };
 
   const dateOnly = (iso?: string | null) => (iso ? iso.slice(0, 10) : undefined);
@@ -1767,13 +1787,13 @@ export const StudentProfile = () => {
   const handleRestoreConfirm = async (paymentStartDate: string) => {
     const target = restoreTarget;
     if (!target) return;
-    const row = membershipRowByGroupId.get(target.id);
-    if (!row) {
+    const endedId = await resolveEndedMembershipId(target.id);
+    if (!endedId) {
       toast.error("Failed to restore: membership not found");
       return;
     }
     try {
-      await updateStudentGroup({ id: row.id, status: "ACTIVE", paymentStartDate }).unwrap();
+      await updateStudentGroup({ id: endedId, status: "ACTIVE", paymentStartDate }).unwrap();
       toast.success("Student returned to the group");
       setRestoreTarget(null);
     } catch (err) {
@@ -1894,7 +1914,7 @@ export const StudentProfile = () => {
                   {(groupMemberships ?? []).length > 0 ? (
                     (groupMemberships ?? []).map((m) => {
                       // m.id IS the group's real id (see the comment on
-                      // realStudentGroupIdByGroupId above) — used directly
+                      // GET /students/{id}/groups above) — used directly
                       // here, no indirection needed.
                       const g = groupsById.get(m.id);
                       const branchId = g?.course?.branchId ?? g?.room?.branchId ?? null;

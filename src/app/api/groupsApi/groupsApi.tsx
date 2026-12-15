@@ -849,7 +849,7 @@ export const groupsApi = baseApi.injectEndpoints({
                 method: "PATCH",
                 body: appendStudentGroupFormData(data),
             }),
-            invalidatesTags: ["studentGroup", "group", "student"],
+            invalidatesTags: ["studentGroup", "group", "student", "studentFreeze"],
         }),
         updateStudentGroupStatus: builder.mutation<StudentGroupActionResponse, UpdateStudentGroupStatusRequest>({
             query: ({ id, ...data }) => ({
@@ -857,7 +857,7 @@ export const groupsApi = baseApi.injectEndpoints({
                 method: "PATCH",
                 body: appendStudentGroupFormData(data),
             }),
-            invalidatesTags: ["studentGroup", "group", "student"],
+            invalidatesTags: ["studentGroup", "group", "student", "studentFreeze"],
         }),
         // DELETE /student-groups/{id} — soft-deletes the membership (status
         // -> DELETED, exitedAt set); distinct from removeStudentFromGroup

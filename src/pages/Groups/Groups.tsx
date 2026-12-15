@@ -117,9 +117,13 @@ const ALL_COLUMNS = [
   { key: "studentCount", label: "Students" },
 ];
 
-// What the Archive filter asks GET /groups for (`status`), and what the page's own
-// status domain calls those groups.
-const ARCHIVE_STATUS_PARAM = "ARCHIVE";
+// What the Archive filter asks GET /groups for. Swagger documents the `status` query
+// of GET /groups as ACTIVE/INACTIVE only, and INACTIVE is how the server names the
+// archived groups; the page's own status domain calls them ARCHIVE.
+const ARCHIVE_STATUS_PARAM = "INACTIVE";
+// ...and the Active filter: the running groups (the derived "completed" ones are among
+// them, so the page still picks the ones it shows).
+const ACTIVE_STATUS_PARAM = "ACTIVE";
 
 const DEFAULT_FILTERS: Filters = {
   status: "ACTIVE", teacher: [], course: "", days: "", tags: [], startDate: "", endDate: "",
@@ -543,26 +547,29 @@ export const Groups = () => {
   // forwarded to it as a real server-side tagId filter.
   const [filters, setFilters] = usePersistedState<Filters>("groups:filters", DEFAULT_FILTERS);
 
-  // The Archive filter is answered by the SERVER: GET /groups?status=ARCHIVE, paged,
-  // so only the archived groups are downloaded - not every group of the branch to
-  // pick the archived ones out here. (An archived group from last year used to drop
-  // off the list when the list read page 1 of everything only.)
+  // The Archive and Active filters are answered by the SERVER: GET /groups?status=INACTIVE
+  // (archived) or ?status=ACTIVE (running), paged, so only the groups of that kind are
+  // downloaded - not every group of the branch to pick them out here. (An archived group
+  // from last year used to drop off the list when the list read page 1 of everything
+  // only.) The other views (Completed - derived from the end date -, and "all") need
+  // groups of every status and read them all.
   //
-  // If the server cannot answer that - it fails (a status value it does not know),
-  // or says there are no archived groups at all, which a value it quietly does not
-  // match would say too - the groups are read unfiltered, as every other view does,
-  // and the Archive filter picks them out below, so the filter never comes up
-  // wrong or empty because of the status value.
+  // If the server cannot answer that - it fails (a status value it does not know), or
+  // says there are no such groups at all, which a value it quietly does not match would
+  // say too - the groups are read unfiltered, as every other view does, and the filter
+  // picks them out below, so the list never comes up wrong or empty because of the
+  // status value.
   const tagId = filters.tags[0] || undefined;
   const archiveView = filters.status === "ARCHIVE";
-  const archived = useAllGroups({ tagId, status: ARCHIVE_STATUS_PARAM, skip: !archiveView });
-  const archiveAnswered = archiveView && !archived.isError && (archived.isFirstPageLoading || archived.groups.length > 0);
+  const serverStatus = archiveView ? ARCHIVE_STATUS_PARAM : filters.status === "ACTIVE" ? ACTIVE_STATUS_PARAM : undefined;
+  const narrowed = useAllGroups({ tagId, status: serverStatus, skip: !serverStatus });
+  const narrowedAnswered = Boolean(serverStatus) && !narrowed.isError && (narrowed.isFirstPageLoading || narrowed.groups.length > 0);
   // EVERY group, not just the first 100 the server sends: GET /groups is paged and
   // this list used to read page 1 only, so once the branch held more than 100
   // groups (running and archived together) the oldest silently dropped off the list.
   // Page 1 shows at once, the later pages join as they arrive.
-  const everyGroup = useAllGroups({ tagId, skip: archiveAnswered });
-  const listed = archiveAnswered ? archived : everyGroup;
+  const everyGroup = useAllGroups({ tagId, skip: narrowedAnswered });
+  const listed = narrowedAnswered ? narrowed : everyGroup;
   const { groups: allGroupsData, isFirstPageLoading: groupsLoading, isError: groupsError } = listed;
   // GET /student-groups, explicitly scoped to status=INACTIVE and
   // status=DELETED (branch-wide, same two calls SingleGroup already relies

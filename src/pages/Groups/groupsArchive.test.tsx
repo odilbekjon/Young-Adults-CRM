@@ -87,9 +87,11 @@ describe("Groups: an archived group past the first page of GET /groups", () => {
   });
 });
 
-// GET /groups as a backend that narrows by `status` answers it, `pageSize` groups
-// to a page. `refuse` / `ignore` stand for a backend that rejects the status value
-// or does not look at it.
+// GET /groups as the backend answers it per Swagger: `status` is ACTIVE or INACTIVE
+// (any other value is a 400) and INACTIVE selects the archived groups, whose rows say
+// ARCHIVE. `pageSize` groups to a page. `refuse` / `ignore` stand for a backend that
+// rejects the status value anyway or does not look at it, `quietlyEmpty` for one whose
+// INACTIVE matches nothing.
 const serverSide = (
   groups: Array<ReturnType<typeof group>>,
   { pageSize = 100, refuse = false, ignore = false, quietlyEmpty = false } = {},
@@ -97,8 +99,13 @@ const serverSide = (
   const p = pathname(request);
   if (request.method === "GET" && p === "/groups") {
     const status = query(request, "status");
-    if (status && refuse) return jsonResponse({ success: false, error: ["status must be a valid enum value"], statusCode: 400 }, { status: 400 });
-    const matching = status && !ignore ? groups.filter((g) => g.status === status && !quietlyEmpty) : groups;
+    if (status && (refuse || !["ACTIVE", "INACTIVE"].includes(status))) {
+      return jsonResponse({ success: false, error: ["status must be one of: ACTIVE, INACTIVE"], statusCode: 400 }, { status: 400 });
+    }
+    const archivedRow = (g: (typeof groups)[number]) => g.status === "ARCHIVE" || g.status === "INACTIVE";
+    const matching = status && !ignore
+      ? groups.filter((g) => (status === "INACTIVE" ? archivedRow(g) : !archivedRow(g)) && !quietlyEmpty)
+      : groups;
     const page = Number(query(request, "page") ?? 1);
     return jsonResponse({
       success: true, data: matching.slice((page - 1) * pageSize, page * pageSize),
@@ -116,7 +123,7 @@ describe("Groups: the Archive filter is answered by the server", () => {
   const oldA = group("g-a", "Young Programmers", { status: "ARCHIVE" });
   const oldB = group("g-b", "IELTS Old", { status: "ARCHIVE" });
 
-  it("asks GET /groups for status=ARCHIVE, page after page, and never downloads the running groups", async () => {
+  it("asks GET /groups for status=INACTIVE (the only archive value Swagger knows), page after page, and never downloads the running groups", async () => {
     showStatus("ARCHIVE");
     const { requests } = stubFetch(serverSide([running, oldA, oldB], { pageSize: 1 }));
     renderGroups();
@@ -125,19 +132,38 @@ describe("Groups: the Archive filter is answered by the server", () => {
     expect(await screen.findByText("IELTS Old")).toBeTruthy();
     expect(screen.queryByText("Running Group")).toBeNull();
     expect(groupRequests(requests).map((r) => [query(r, "status"), query(r, "page")])).toEqual([
-      ["ARCHIVE", "1"],
-      ["ARCHIVE", "2"],
+      ["INACTIVE", "1"],
+      ["INACTIVE", "2"],
     ]);
   });
 
-  it("sends no status for the running groups: that view is unchanged", async () => {
+  it("asks GET /groups for status=ACTIVE in the Active view, so the archived groups are not downloaded", async () => {
     showStatus("ACTIVE");
-    const { requests } = stubFetch(serverSide([running, oldA]));
+    const { requests } = stubFetch(serverSide([running, oldA, oldB]));
     renderGroups();
 
     expect(await screen.findByText("Running Group")).toBeTruthy();
     expect(screen.queryByText("Young Programmers")).toBeNull();
+    expect(groupRequests(requests).map((r) => [query(r, "status"), query(r, "page")])).toEqual([["ACTIVE", "1"]]);
+  });
+
+  it("sends no status for the Completed view and for all groups: they need groups of every status", async () => {
+    showStatus("");
+    const { requests } = stubFetch(serverSide([running, oldA]));
+    renderGroups();
+
+    expect(await screen.findByText("Running Group")).toBeTruthy();
+    expect(await screen.findByText("Young Programmers")).toBeTruthy();
     expect(groupRequests(requests).every((r) => query(r, "status") === null)).toBe(true);
+  });
+
+  it("reads every group when the server finds no running group (a status it does not match says the same)", async () => {
+    showStatus("ACTIVE");
+    stubFetch(serverSide([running, oldA], { quietlyEmpty: true }));
+    renderGroups();
+
+    expect(await screen.findByText("Running Group")).toBeTruthy();
+    expect(screen.queryByText("Young Programmers")).toBeNull();
   });
 
   it("still lists the archived groups when the server does not look at the status (it answers with every group)", async () => {
@@ -158,7 +184,7 @@ describe("Groups: the Archive filter is answered by the server", () => {
     expect(screen.getByText("IELTS Old")).toBeTruthy();
     expect(screen.queryByText("Running Group")).toBeNull();
     // the refused attempt, then the unfiltered read
-    expect(groupRequests(requests).map((r) => query(r, "status"))).toEqual(["ARCHIVE", null]);
+    expect(groupRequests(requests).map((r) => query(r, "status"))).toEqual(["INACTIVE", null]);
   });
 
   it("falls back to reading every group when the server finds no archived group (a value it does not match says the same)", async () => {

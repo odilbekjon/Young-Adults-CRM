@@ -55,12 +55,12 @@ describe("useActiveGroups", () => {
     expect(idsOf(result.current)).toEqual(["g1", "g3"]);
   });
 
-  it("asks for the first page with the maximum page size, narrowed to the teacher when one is given", async () => {
+  it("asks for the first page with the maximum page size and only the ACTIVE groups, narrowed to the teacher when one is given", async () => {
     const { requests, result } = setup(() => jsonResponse({ data: [group("g1", "ACTIVE")], meta: { totalPages: 1 } }), { teacherId: "t1" });
 
     await waitFor(() => expect(result.current).toHaveLength(1));
     expect(requests).toHaveLength(1);
-    expect(requests[0].url).toBe(`${API_BASE_URL}/groups?page=1&limit=100&teacherId=t1`);
+    expect(requests[0].url).toBe(`${API_BASE_URL}/groups?page=1&limit=100&teacherId=t1&status=ACTIVE`);
   });
 
   it("reads the later pages too, so an active group past page 1 is not lost", async () => {
@@ -72,6 +72,8 @@ describe("useActiveGroups", () => {
     await waitFor(() => expect(result.current).toHaveLength(3));
     expect(idsOf(result.current)).toEqual(["p1-active", "p2-active", "p3-active"]);
     expect(requests.map(pageOf)).toEqual([1, 2, 3]);
+    // every page is asked for the running groups only
+    expect(requests.every((r) => new URL(r.url).searchParams.get("status") === "ACTIVE")).toBe(true);
   });
 
   it("stops after 10 pages even when the backend reports more", async () => {

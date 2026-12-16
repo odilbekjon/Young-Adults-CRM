@@ -70,9 +70,8 @@ const AUTO_SMS_TYPE_META: Record<string, { label: string; description: string }>
   },
 };
 
-// The backend names auto-SMS types in UPPER_CASE (confirmed live:
-// PAYMENT_ADVANCE, PAYMENT_SUCCESS, ...), so lookups are case-insensitive and
-// a few synonyms map onto the same label/description.
+// The backend names auto-SMS types in UPPER_CASE (PAYMENT_ADVANCE, PAYMENT_SUCCESS, ...), so
+// lookups are case-insensitive and a few synonyms map onto the same label/description.
 const AUTO_SMS_TYPE_ALIASES: Record<string, string> = {
   payment_advance: "advance_payment",
   payment_success: "payment_done",

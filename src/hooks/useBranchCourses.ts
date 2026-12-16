@@ -4,17 +4,12 @@ import { useAllCoursesQuery } from "../app/api/coursesApi";
 import type { RootState } from "../app/store";
 import { filterByBranch, singleBranchId } from "../utils/groupBranch";
 
-// The courses of the branch picked in the header - every branch's on "All
-// branches". A course belongs to one branch, so a list, filter or picker shows
-// only that branch's. The request names the branch, and the answer is narrowed
-// again here by each course's branchId, so a server that ignored the branch
-// could not leak another branch's courses into the screen.
+// The courses of the branch picked in the header (every branch's on "All branches"). The request
+// names the branch and the answer is narrowed again by each course's branchId, so a server that
+// ignored the branch cannot leak another branch's courses.
 //
-// Not for finding a course by id (a course of any branch may be asked for, so
-// that reads useEveryBranchCourses: one explicit request per branch, never the
-// "x-branch-id: all" that only an account allowed to see every branch can rely
-// on), and not for the group forms, which ask for the branch the group belongs
-// to (Groups.tsx), whatever the header says.
+// Not for finding a course by id (use useEveryBranchCourses) and not for the group forms, which ask
+// for the branch the group belongs to (Groups.tsx).
 export const useBranchCourses = (options?: {
   skip?: boolean;
   // A branch of the screen's own (a report's branch select) that goes before the header's.

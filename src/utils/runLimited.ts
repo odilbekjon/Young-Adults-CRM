@@ -1,7 +1,5 @@
-// Runs `fn` over `items` with at most `limit` calls in flight. Bulk actions
-// (add 30 selected students to a group, bulk archive/restore) used to start
-// every call at once, which stalls the browser and floods the backend; this
-// keeps the same per-item behaviour with a small, steady concurrency.
+// Runs `fn` over `items` with at most `limit` calls in flight, so bulk actions (add 30 students to
+// a group, bulk archive/restore) do not stall the browser or flood the backend.
 export const runLimitedSettled = async <T, R>(
   items: T[],
   limit: number,

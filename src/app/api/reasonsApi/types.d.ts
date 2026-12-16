@@ -1,9 +1,7 @@
-// GET /api/v1/reasons — Swagger: search / status / page / limit / branchId as
-// query params. `branchId` is omitted from the request types below because
-// baseApi's prepareHeaders already sends the selected branch as `x-branch-id`
-// on every request (and `x-lang` for language) — sending it twice would
-// duplicate the same value. The one exception is POST, where Swagger marks
-// branchId as a *required query parameter*, so it's explicit there.
+// GET /api/v1/reasons query: search / status / page / limit / branchId. `branchId` is omitted from
+// the request types below because baseApi already sends the selected branch as `x-branch-id` (and
+// `x-lang`) on every request; the exception is POST, where Swagger marks branchId as a required
+// query parameter.
 export type ReasonStatus = "ACTIVE" | "INACTIVE";
 
 // Swagger documents the reasons endpoints' parameters but never expands the
@@ -60,8 +58,7 @@ export interface ReasonResponse {
   data: Reason;
 }
 
-// GET /reasons/select — "Faol sabablarni tanlash uchun qisqa ro'yxati",
-// i.e. the active-reasons shortlist used to populate dropdowns.
+// GET /reasons/select: the active-reasons shortlist for dropdowns.
 export interface ReasonSelectOption {
   id: string;
   name: string;

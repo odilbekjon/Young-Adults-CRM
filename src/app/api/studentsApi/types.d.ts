@@ -68,21 +68,16 @@ export interface StudentDetail extends StudentExtraFields {
   comment: string | null;
 }
 
-// `branchId` is sent centrally via the x-branch-id header (baseApi), but
-// several other list endpoints in this backend (teachers, student-groups)
-// document an *additional*, explicit branchId query param alongside that
-// header — teachersApi already sends both. This field lets callers do the
-// same for /students once a caller supplies it (see studentsApi.tsx).
+// `branchId` is sent via the x-branch-id header (baseApi); this field lets a caller also send the
+// explicit branchId query param that other list endpoints (teachers, student-groups) document.
 //
-// `status` (Swagger: "Status bo'yicha filter (ACTIVE/INACTIVE)") is confirmed
-// on GET /students itself, distinct from studentsExcel's own StudentExcelStatus
-// below — without it the endpoint only returns ACTIVE students, so an
-// archived (INACTIVE, via toggleStudentStatus) student silently disappears
-// from every list request unless this is explicitly set to "INACTIVE".
+// `status` (Swagger: ACTIVE/INACTIVE) is confirmed on GET /students: without it only ACTIVE
+// students are returned, so an archived (INACTIVE) student disappears from every list unless
+// "INACTIVE" is set explicitly.
 //
-// Every other field is a server-side filter of the Students page (Swagger):
-// courseId / teacherId, startDate / endDate (created from / to, YYYY-MM-DD),
-// financeStatus and groupsCount (exact number of groups, 0 = none).
+// Every other field is a server-side filter of the Students page: courseId / teacherId, startDate /
+// endDate (created from / to, YYYY-MM-DD), financeStatus and groupsCount (exact number of groups, 0
+// = none).
 export interface studentsRequest {
   page?: number;
   limit?: number;
@@ -135,12 +130,11 @@ export interface studentByIdResponse {
 
 export type StudentGender = "MALE" | "FEMALE";
 
-// GET /students/{id}/for-edit — "Talabani tahrirlash formasi uchun olish": a
-// user-shaped payload ({id, name, phone, email, photo, gender, birthdate, ...,
-// studentProfile: {parentName, parentPhone, schoolName, location, passport,
-// telegram, instagram, ...}}) plus the student's branch ids. Normalized flat
-// (see normalizeStudentForEdit in studentsApi.tsx); it carries no balance, so
-// GET /students/{id} still supplies that.
+// GET /students/{id}/for-edit ("Talabani tahrirlash formasi uchun olish"): a user-shaped payload
+// ({id, name, phone, email, photo, gender, birthdate, ..., studentProfile: {parentName,
+// parentPhone, schoolName, location, passport, telegram, instagram, ...}}) plus the student's
+// branch ids, normalized flat (see normalizeStudentForEdit). It carries no balance; GET
+// /students/{id} supplies that.
 export interface StudentForEdit extends StudentExtraFields {
   id: string;
   name: string;
@@ -187,25 +181,19 @@ export interface DeleteStudentResponse {
   message: string;
 }
 
-// PATCH /students/{id}/toggle-status — Swagger: "Talaba holatini (status)
-// ACTIVE va INACTIVE oralig'ida tezkor o'zgartirish", no request body (just
-// the {id} path param). This is the dedicated "archive" action: it flips
-// status to INACTIVE (or back to ACTIVE if already archived) WITHOUT
-// removing the student, distinct from DELETE /students/{id} below which
-// permanently deletes the record.
+// PATCH /students/{id}/toggle-status: no request body; flips status between ACTIVE and INACTIVE
+// WITHOUT removing the student (DELETE /students/{id} below deletes the record).
 export interface ToggleStudentStatusResponse {
   success?: boolean;
   message?: string;
   data?: StudentDetail;
 }
 
-// POST /students/{id}/transfer-branch — Swagger: application/json body
-// {newBranchId, reason, paymentEndDate} (the request body is marked
-// required; paymentEndDate = the last day of the student's payment accounting
-// in the old branch, YYYY-MM-DD). Unlike sending branchIds through updateStudent
-// (which overwrites the branch list), this dedicated endpoint properly
-// transfers the student: it ends their group memberships in the old branch
-// and moves them to the new one while keeping their balance intact.
+// POST /students/{id}/transfer-branch: application/json body {newBranchId, reason, paymentEndDate}
+// (required; paymentEndDate = the last day of payment accounting in the old branch, YYYY-MM-DD).
+// Unlike sending branchIds through updateStudent (which overwrites the list), this ends the
+// student's group memberships in the old branch and moves them to the new one, keeping their
+// balance.
 export interface TransferStudentBranchRequest {
   id: string;
   newBranchId: string;
@@ -220,14 +208,10 @@ export interface TransferStudentBranchResponse {
   data?: unknown;
 }
 
-// GET /students/{id}/groups — "Talabaning hozirda o'qiyotgan, muzlatilgan va
-// faol barcha guruhlar ro'yxati" (every group membership the student has,
-// regardless of status). Response envelope/fields confirmed directly against
-// the live API (Swagger documents only a bare 200, no schema): {success,
-// data: [{id, name, courseName, status, paymentStartDate, joinedAt, exitedAt,
-// customPrice, trainingStart, trainingEnd, teachers: [{id, name}]}]}. `id`
-// here is the student-group membership id (same resource PATCH
-// /student-groups/{id} etc. key off), not the group's own id.
+// GET /students/{id}/groups: every group membership the student has, regardless of status. Response
+// (Swagger shows only a bare 200): {success, data: [{id, name, courseName, status,
+// paymentStartDate, joinedAt, exitedAt, customPrice, trainingStart, trainingEnd, teachers: [{id,
+// name}]}]}. `id` is the GROUP's own id, not a membership-row id (see StudentProfile).
 export interface StudentGroupMembershipTeacher {
   id: string;
   name: string;
@@ -256,13 +240,11 @@ export interface StudentGroupMembershipsResponse {
   data: StudentGroupMembership[];
 }
 
-// POST /students/{id}/status — Swagger: "Talaba profil holatini ACTIVE,
-// INACTIVE, FROZEN, DEBTOR holatlariga o'tkazadi va sababini tarixga
-// yozadi" (changes the student's account-wide status and records the
-// reason to their history), application/json body. Distinct from
-// toggleStudentStatus (PATCH .../toggle-status, a blind ACTIVE<->INACTIVE
-// flip with no reason) — this is the endpoint to use whenever a reason
-// needs to be attached (e.g. archiving from SingleGroup's remove dialog).
+// POST /students/{id}/status ("Talaba profil holatini ACTIVE, INACTIVE, FROZEN, DEBTOR holatlariga
+// o'tkazadi va sababini tarixga yozadi"), application/json: changes the account-wide status and
+// records the reason in the history. Unlike toggleStudentStatus (a blind ACTIVE<->INACTIVE flip
+// with no reason), use it whenever a reason must be attached (e.g. archiving from SingleGroup's
+// remove dialog).
 export type StudentStatusValue = "ACTIVE" | "INACTIVE" | "FROZEN" | "DEBTOR";
 
 export interface UpdateStudentStatusRequest {
@@ -303,14 +285,10 @@ export interface CreateStudentCommentResponse {
   data?: StudentComment;
 }
 
-// GET /students/{id}/history — "Talaba bo'yicha sodir bo'lgan barcha
-// voqealar xronologiyasi (status o'zgarishi, guruhga qo'shilish va h.k)".
-// Envelope/fields aren't documented beyond a bare 200, so normalized
-// defensively the same way groupsApi's normalizeHistory is.
-// Same normalized shape as a group's history row (see groupsApi's
-// normalizeHistory) — status moves, reasons, group names, field changes — so
-// the student timeline can show everything the backend records. Rows also
-// carry the raw `type` ("ACTION") and `category` ("SYSTEM") classifiers, and
+// GET /students/{id}/history ("Talaba bo'yicha sodir bo'lgan barcha voqealar xronologiyasi"): the
+// envelope is not documented beyond a bare 200, so it is normalized defensively like groupsApi's
+// normalizeHistory. Same shape as a group's history row: status moves, reasons, group names, field
+// changes. Rows also carry the raw `type` ("ACTION") and `category` ("SYSTEM") classifiers, and
 // `title` is the backend's own sentence (`action`), empty when the row has none.
 export type StudentHistoryEntry = import("../groupsApi/types").GroupHistoryEntry & {
   title: string;
@@ -337,12 +315,9 @@ export interface StudentSmsHistoryRequest {
   branchId?: string;
 }
 
-// GET /students/{id}/payments — "Talabaning to'lovlar tarixi va moliyaviy
-// balansi": the student's own payment registry plus their totals
-// (totalPaid/totalCharged/balance/totalDebt). Distinct from GET
-// /finance/payments (the whole branch's registry, previously the only way
-// this app could list a single student's payments — by name-searching that
-// list client-side, which risked mixing up same-named students).
+// GET /students/{id}/payments ("Talabaning to'lovlar tarixi va moliyaviy balansi"): the student's
+// own payment registry plus totals (totalPaid/totalCharged/balance/totalDebt), distinct from GET
+// /finance/payments (the whole branch's registry).
 export interface StudentPaymentsRequest {
   id: string;
   page?: number;
@@ -367,13 +342,9 @@ export interface StudentPaymentsResult {
   meta: { total: number; page: number; limit: number; totalPages: number };
 }
 
-// GET /students/{id}/finance-history — confirmed live against the real
-// backend (2026-09), and a completely different shape than previously
-// assumed here: each month carries its own `debts` (system-generated
-// monthly group charges) and `payments` (real payments) arrays, not a
-// single flat charged/paid/balance row. This is the real source for a
-// combined "system vs payment" transaction ledger (AUTH_ROLE_DOCS-style
-// reference design), not just a monthly summary.
+// GET /students/{id}/finance-history: each month carries its own `debts` (system-generated monthly
+// group charges) and `payments` (real payments) arrays. It is the source of the combined "system vs
+// payment" transaction ledger.
 export interface StudentFinanceHistoryDebtEntry {
   type: "DEBT";
   amount: number;
@@ -408,12 +379,11 @@ export interface StudentFinanceHistoryEntry {
   runningBalance: number;
 }
 
-// A debt (system charge) and a payment, flattened into one chronological
-// row shape for the combined transactions table — built client-side from
-// StudentFinanceHistoryEntry.debts/payments (see normalizeFinanceTransactions
-// in studentsApi.tsx). Payment rows carry a real `paymentId` (from GET
-// /students/{id}/payments, matched by amount+date) so Print/Edit/Remove can
-// target the real payment record; debt rows have no backing record to edit.
+// A debt (system charge) and a payment, flattened into one chronological row shape for the combined
+// transactions table, built from StudentFinanceHistoryEntry.debts/payments (see
+// normalizeFinanceTransactions). Payment rows carry a real `paymentId` (from GET
+// /students/{id}/payments, matched by amount+date) so Print/Edit/Remove can target the payment
+// record; debt rows have no record to edit.
 export interface StudentFinanceTransaction {
   key: string;
   type: "DEBT" | "PAYMENT";
@@ -433,10 +403,9 @@ export interface StudentFinanceTransaction {
   paymentMethodId: string | null;
   studentId: string | null;
   studentName: string | null;
-  // From the matched payment row's own `status` (e.g. REFUNDED once
-  // deletePayment has run) — null for a DEBT row or an unmatched/normal
-  // PAYMENT row. Lets the table refuse to offer a "paid" receipt for a
-  // payment that's no longer actually paid.
+  // The matched payment row's own `status` (e.g. REFUNDED once deletePayment has run); null for a
+  // DEBT row or an unmatched/normal PAYMENT row. Lets the table refuse a "paid" receipt for a
+  // payment that is no longer paid.
   paymentStatus: string | null;
 }
 
@@ -461,13 +430,10 @@ export interface StudentAttendanceReport {
   byGroup: StudentAttendanceReportGroup[];
 }
 
-// POST /students/{id}/write-off — PROPOSED contract, not yet confirmed
-// against the live backend (no student-level write-off route is documented
-// in Swagger; the backend developer needs to add it). "Write-off" cancels
-// part of the student's debt WITHOUT any cash movement: the balance goes up
-// by `amount`, `reason` is mandatory and is recorded in the audit log.
-// application/json body. `groupId` ties the write-off to one of the
-// student's groups (omitted = the student's overall balance).
+// POST /students/{id}/write-off: PROPOSED contract, not in Swagger (the backend developer needs to
+// add it). "Write-off" cancels part of the student's debt WITHOUT any cash movement: the balance
+// goes up by `amount`, `reason` is mandatory and goes to the audit log. application/json body;
+// `groupId` ties it to one of the student's groups (omitted = the overall balance).
 export interface WriteOffStudentRequest {
   id: string;
   amount: number;

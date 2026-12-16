@@ -45,14 +45,10 @@ const INVISIBLE_CHARS = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
 // through this - it is sent exactly as typed.
 export const cleanIdentifier = (raw: string): string => raw.replace(INVISIBLE_CHARS, "").trim();
 
-// The identifier spellings to try, in order, for one thing the user typed. The
-// backend takes "+998901234567", "901234567" or an email (AUTH_ROLE_DOCS.md
-// section 1) but only an exact spelling is known to match what an account stored,
-// so a phone number is sent the way the forms store it (+998 and 9 digits, see
-// fromPhoneInput) first, then as the bare 9 digits, then - for numbers saved
-// before the forms normalized them, e.g. "90 123 45 67" - as it was typed.
-// An email is tried as typed, then lower-cased (phone keyboards capitalize the
-// first letter). Anything else is passed on untouched for the backend to judge.
+// The identifier spellings to try, in order, for what the user typed. A phone is sent the way the
+// forms store it (+998 and 9 digits, see fromPhoneInput), then as the bare 9 digits, then as typed
+// (numbers saved before the forms normalized them). An email is tried as typed, then lower-cased.
+// Anything else is passed on untouched for the backend to judge.
 export const loginIdentifierCandidates = (raw: string): string[] => {
   const cleaned = cleanIdentifier(raw);
   if (!cleaned) return [];

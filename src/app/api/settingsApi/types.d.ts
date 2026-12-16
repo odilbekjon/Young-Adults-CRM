@@ -1,10 +1,6 @@
-// GET/PUT /api/v1/settings — confirmed live (2026-09-24) that this is in
-// fact per-branch, not a single global object as originally assumed here:
-// omitting `branchId` (even sending "all") 400s with "Sozlamalarni ko'rish
-// uchun aniq bitta filial (branchId) tanlanishi shart" ("viewing settings
-// requires exactly one branch to be selected") — makes sense in hindsight,
-// since company name/logo/hours are plausibly different per branch. A
-// specific real branch id is required; there is no "all branches" view.
+// GET/PUT /api/v1/settings is per-branch: omitting `branchId` (even "all") answers 400
+// "Sozlamalarni ko'rish uchun aniq bitta filial (branchId) tanlanishi shart". A specific real
+// branch id is required; there is no "all branches" view.
 export interface GeneralSettingsRequest {
   branchId: string;
 }

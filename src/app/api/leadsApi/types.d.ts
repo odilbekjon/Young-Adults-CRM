@@ -25,12 +25,10 @@ export interface LeadStudentRef {
   name: string;
 }
 
-// GET /leads/{id}'s description (Swagger) says the response includes the
-// lead's source, its section+column, submitted form answers (extraData), the
-// attached trial group and the resulting student account — but the exact
-// nested shapes aren't shown beyond that description, so they're modeled
-// defensively as {id,name} refs (same pattern as StudentGroupRef) and kept
-// optional throughout.
+// GET /leads/{id} also returns the lead's source, section+column, submitted form answers
+// (extraData), attached trial group and resulting student account; their nested shapes are not
+// documented, so they are modeled defensively as {id,name} refs (like StudentGroupRef) and kept
+// optional.
 export interface Lead {
   id: string;
   name: string;

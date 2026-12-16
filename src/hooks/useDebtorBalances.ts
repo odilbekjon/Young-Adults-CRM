@@ -5,16 +5,13 @@ const PAGE_LIMIT = 1000;
 // A safety valve, not a real limit (10 000 debtors).
 const MAX_PAGES = 10;
 
-// The balance of every student GET /students calls a debtor (`financeStatus=DEBTOR`),
-// in ONE request instead of one GET /students/{id} per row on screen. The list row
-// carries the same `balance` the student profile shows (the Students page's balance
-// column is keyed off it too).
+// The balance of every student GET /students calls a debtor (`financeStatus=DEBTOR`), in ONE paged
+// read instead of one GET /students/{id} per row. The row carries the same `balance` the profile
+// shows.
 //
-// The list is paged, so the later pages are read as well, one at a time. `settled` is
-// true once the answer is in - or has failed: a caller then asks for the balance of
-// whoever is not in `balances` the old way (a debtor of the finance list that this
-// endpoint does not call one - a positive balance, an archived student - or the whole
-// list when the request failed), so nothing is ever shown wrong because of this list.
+// `settled` is true once the answer is in or has failed; the caller then reads the balance of
+// anyone not in `balances` by id (a positive balance, an archived student, or the whole list when
+// the request failed), so nothing is shown wrong because of this list.
 export const useDebtorBalances = (
   { branchId, skip = false }: { branchId?: string; skip?: boolean } = {},
 ): { balances: Record<string, number>; settled: boolean } => {

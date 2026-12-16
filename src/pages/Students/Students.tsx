@@ -726,10 +726,8 @@ export const Students = () => {
   // relationship to filter by until this Tags feature existed).
   const { data: tagOptions } = useTagsSelectQuery({ type: "STUDENT" });
   const [fetchStudentsExcel, { isFetching: isExportingExcel }] = useLazyStudentsExcelQuery();
-  // GET /courses/select + GET /teachers/select — the complete lists for the
-  // "By courses" / "By teacher" filters (they used to be derived from the
-  // students on the current page, so most options never appeared).
-  // The courses of the header's branch (all of them on "All branches").
+  // GET /courses/select + GET /teachers/select: the complete lists for the "By courses" / "By
+  // teacher" filters (the header branch's courses, all of them on "All branches").
   const { currentData: courseOptions } = useCoursesSelectQuery({ branchId: selectedBranchId ?? "all" });
   const { data: teacherOptions } = useTeachersSelectQuery({ branchId: selectedBranchId ?? "all" });
   // GET /groups is paginated (100 per page): pages 2-3 are only requested when
@@ -794,17 +792,11 @@ export const Students = () => {
   );
   const [advancedAnchor, setAdvancedAnchor] = useState<null | HTMLElement>(null);
 
-  // Search, course, teacher, tag, finance status, groups count and the created
-  // date range are query params of GET /students, so the backend filters and
-  // paginates: the table is always one page of one request, and the total
-  // comes from the response's `meta`. "Added this month" is a created-date
-  // range and "Without group" is groupsCount=0.
-  //
-  // The only filters the backend can't apply are the Status options in
-  // MEMBERSHIP_STATUSES_OF (they depend on student-group memberships). For
-  // those the roster — already narrowed by every filter above — is fetched in
-  // full and matched against GET /student-groups client-side ("roster mode"),
-  // so the result is still the real set, not a page-scoped approximation.
+  // Search, course, teacher, tag, finance status, groups count and the created date range are GET
+  // /students query params, so each table page is one request and the total comes from `meta`. The
+  // Status options in MEMBERSHIP_STATUSES_OF depend on memberships and cannot be filtered by the
+  // backend: for those the roster, already narrowed by every other filter, is fetched in full and
+  // matched against GET /student-groups client-side ("roster mode").
   const membershipStatuses = MEMBERSHIP_STATUSES_OF[filters.status];
   const rosterMode = Boolean(membershipStatuses);
   // Students who left a group are usually archived (INACTIVE), and GET
@@ -1164,15 +1156,10 @@ export const Students = () => {
       return false;
     }
     setIsAddingToGroup(true);
-    // Same flow as SingleGroup's handleAddStudentSubmit: ONE POST /groups/{id}/
-    // students/assign carries the whole selection, as PROBATION (a trial
-    // lesson, never ACTIVE — that would start payment accounting; no
-    // paymentStartDate) with joinedAt. The students stay on PROBATION until
-    // staff graduate the trial.
-    //
-    // A failed request leaves everyone selected for another try; the group and
-    // student lists are refetched either way (the mutation invalidates them), so
-    // a retry skips whoever did get in.
+    // Same flow as SingleGroup's handleAddStudentSubmit: ONE POST /groups/{id}/students/assign for
+    // the whole selection, as PROBATION with joinedAt (never ACTIVE, no paymentStartDate). A failed
+    // request leaves everyone selected for a retry; the lists are refetched either way, so a retry
+    // skips whoever did get in.
     try {
       await assignStudentsToGroup({ id: groupId, studentIds: eligibleUids, status: "PROBATION", joinedAt }).unwrap();
     } catch (err) {

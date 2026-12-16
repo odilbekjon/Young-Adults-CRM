@@ -6,24 +6,14 @@ import { useStudentByIdQuery } from "../../app/api/studentsApi";
 import { ReceiptModal, type ReceiptLine } from "../PaymentReceiptModal/ReceiptSheet";
 import { formatDateTime, formatUzs } from "../PaymentReceiptModal/format";
 
-// Shown from two places, backed by the same GET /finance/debtors/{studentId}
-// /receipt endpoint (student, branch, date, totalPaid/totalCharged/debtAmount
-// /balance, groups[{name, price}]):
-//  - variant "statement" (default; Finance > Debtors' per-row action and
-//    StudentProfile's "Print Payment Notice"): the "outstanding balance"
-//    statement with the totals breakdown.
-//  - variant "system" (StudentProfile's payments table, "system" charge rows):
-//    the short check — Company, Branch, Student, Phone, Group, Course price,
-//    Teacher, Payment amount, Time — with the totals appended.
-// This endpoint returns no check number / teacher / creator, so those lines
-// are simply left out (teacher can be supplied by the caller).
-//
-// The outstanding amount printed here is the student's own balance
-// (GET /students/{id}.balance — the figure the profile shows), not the
-// endpoint's separately computed debtAmount, so a notice can never disagree
-// with the profile or the Debtors list; the other totals are the endpoint's
-// own figures, shown as returned. For a "system" check the charge's own amount/date
-// (chargeAmount/chargeDate) are printed instead of the lifetime totals.
+// Backed by GET /finance/debtors/{studentId}/receipt, shown from two places:
+//  - variant "statement" (default; Debtors' row action and the profile's "Print Payment Notice"):
+//    the outstanding-balance statement with the totals breakdown;
+//  - variant "system" (the profile's "system" charge rows): the short check, with the charge's own
+//    amount/date (chargeAmount/chargeDate) instead of the lifetime totals.
+// The endpoint returns no check number, teacher or creator, so those lines are left out (teacher
+// can be passed in). The outstanding amount is the student's own balance (GET
+// /students/{id}.balance), so a notice never disagrees with the profile or the Debtors list.
 export const DebtorReceiptModal = ({
   open, onClose, studentId, variant = "statement", groupName, teacherName, chargeAmount, chargeDate,
 }: {

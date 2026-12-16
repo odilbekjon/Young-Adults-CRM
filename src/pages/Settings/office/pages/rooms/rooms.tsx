@@ -96,8 +96,8 @@ export const Rooms = () => {
 
   const openAddDrawer = () => {
     setEditingRoom(null);
-    // Pre-fill with whichever branch is active in the header, same as every
-    // other create form — still editable, just no longer defaulting to blank.
+    // Pre-filled with the branch active in the header, like every other create form; still
+    // editable.
     setForm({ ...defaultForm, branchId: selectedBranchId ?? "" });
     setErrors({});
     setSaveError(null);

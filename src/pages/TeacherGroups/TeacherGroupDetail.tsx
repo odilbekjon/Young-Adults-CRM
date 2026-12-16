@@ -1,17 +1,9 @@
-// TEACHER-role detail view for one of their own groups — reached at the same
-// /groups/:id route the admin SingleGroup page uses, selected by role in
-// src/routes/RoleGroupsRoute.tsx. Backed by
-//   GET /teacher-portal/groups/{id}           (header: name/course/days/room)
-//   GET /teacher-portal/groups/{id}/students  (roster with phones)
-// both scoped server-side to this teacher; a group that isn't theirs comes
-// back as an error, handled as "not found" below rather than trying to
-// distinguish 403 from 404. Laid out like the admin SingleGroup page (title,
-// info + roster panel on the left, tabs on the right) but with only the
-// Attendance / Grade / Online lessons tabs — no Discount prices, Exams,
-// History or Comments, no freeze/remove/move/payment/edit actions, and no
-// per-student profile links (StudentProfile is outside ProtectedRoute's
-// teacher allowlist anyway, so a row opens a small info card — see RosterRow —
-// and goes nowhere).
+// TEACHER-role detail view of one of their own groups, at the same /groups/:id route as the admin
+// SingleGroup page (chosen by role in routes/RoleGroupsRoute.tsx). Backed by GET
+// /teacher-portal/groups/{id} and /students, both scoped to this teacher; a group that is not
+// theirs comes back as an error, handled as "not found". Same layout as the admin page but only the
+// Attendance / Grade / Online lessons tabs, no freeze/remove/move/payment/edit actions and no
+// profile links (a row opens a small info card, see RosterRow).
 import { useEffect, useMemo, useState } from "react";
 import {
   Box, Paper, Typography, CircularProgress, Stack, Button, Divider, List, ListItem, ListItemText, Tabs, Tab,
@@ -137,14 +129,10 @@ export const TeacherGroupDetail = () => {
   // schedule endpoints do carry — each one falls back to those (see `info`).
   const { data: schedule } = useTeacherPortalScheduleQuery();
 
-  // The roster endpoint is the source of truth; the student list embedded in
-  // the group payload (if any) is only used when that request itself failed.
-  // Members who left the group (INACTIVE/DELETED) are already dropped by the
-  // API layer, so neither the roster nor the attendance grid ever lists them.
-  // The endpoint lists members in the order the server happens to store them (by when
-  // they joined, or by id), which is not A->Z - so the roster, and with it the
-  // attendance and grade grids built from it, is put in name order here, like the
-  // admin group page does.
+  // The roster endpoint is the source of truth; the student list embedded in the group payload is
+  // used only when that request failed. Members who left (INACTIVE/DELETED) are already dropped by
+  // the API layer. The endpoint lists members in storage order, not A -> Z, so the roster and the
+  // attendance and grade grids built from it are put in name order here, like the admin page.
   const students = useMemo(
     () => sortByName((rosterData ?? (rosterError ? group?.students : undefined) ?? []).filter((s) => s.id && s.name)),
     [rosterData, rosterError, group],

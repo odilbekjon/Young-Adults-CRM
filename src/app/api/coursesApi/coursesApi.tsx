@@ -36,20 +36,16 @@ const branchHeader = (branchId: string) => ({ "x-branch-id": branchId });
 
 export const coursesApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
-        // GET /courses. A course belongs to ONE branch, so a list follows the branch
-        // picked in the header. `branchId` says which branch the list is for:
-        //  - a branch id: that branch's courses - named in the query AND in this
-        //    request's x-branch-id (same belt-and-braces as students/teachers),
-        //  - "all": every branch's courses whatever the header says (an explicit
-        //    x-branch-id: all, as groupsApi's by-course does) - for looking a
-        //    course up by id, which must see courses of any branch. Only an
-        //    account that may see every branch (CEO) can rely on being answered:
-        //    the group forms therefore name the branch the group belongs to
-        //    instead (Groups.tsx), so a branch director / admin gets courses too,
-        //  - omitted: whatever the header alone decides (baseApi attaches it, and
-        //    attaches nothing on "All branches").
-        // Each course carries its branchId, so a caller can narrow the answer
-        // again itself (utils/groupBranch.ts) and not trust the server to have done it.
+        // GET /courses. A course belongs to ONE branch. `branchId` says which branch the list is
+        // for:
+        //  - a branch id: that branch's courses, named in the query AND in this request's
+        //    x-branch-id;
+        //  - "all": every branch's courses (x-branch-id: all), for looking a course up by id; only
+        //    an account that may see every branch (CEO) can rely on it, so group forms name their
+        //    own branch instead;
+        //  - omitted: the header alone decides.
+        // Each course carries its branchId, so a caller can narrow the answer again
+        // (utils/groupBranch.ts).
         allCourses: builder.query<CoursesResponse, AllCoursesRequest | void>({
             query: (args) => {
                 const branchId = args?.branchId;

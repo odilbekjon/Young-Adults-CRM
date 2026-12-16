@@ -17,20 +17,13 @@ export const isActiveGroup = (g: { status?: string | null }): boolean => g.statu
 // branch being downloaded here and the archived ones thrown away.
 const ACTIVE_STATUS_PARAM = "ACTIVE";
 
-// Every ACTIVE group of the selected branch — only the ones `teacherId` teaches
-// when it is given. ACTIVE is the whole rule: a group past its training end date
-// that nobody archived is still its teacher's active group (the Groups page's
-// "Active" filter would call it completed), and archived/deleted groups are out.
-// The teacher's profile list and the Teachers page count both come from here, so
-// they cannot disagree. The groups come back A -> Z by name (every page together,
-// not page by page), so every picker and list built on them is alphabetical.
+// Every ACTIVE group of the selected branch, or only those `teacherId` teaches. ACTIVE is the whole
+// rule: a group past its training end date that nobody archived still counts. The teacher's profile
+// list and the Teachers page count both read this hook. Groups come back A -> Z by name, all pages
+// together.
 //
-// Page 1 is a plain cached query (the one the Groups page reads for its Active
-// filter when no teacher is given). The server is asked for `status=ACTIVE`, and
-// isActiveGroup below is only the safety net for a row that still says otherwise.
-// GET /groups is paged, so the later pages are read too when
-// meta.totalPages says there are any — an active group past page 1 would
-// otherwise be silently missing.
+// Page 1 is a plain cached query; the server is asked for `status=ACTIVE` and isActiveGroup below
+// is only a safety net. Later pages are read when meta.totalPages says there are any.
 export const useActiveGroups = ({ teacherId, skip = false }: { teacherId?: string; skip?: boolean } = {}): Group[] => {
   const first = useAllGroupsQuery({ page: 1, limit: PAGE_LIMIT, teacherId, status: ACTIVE_STATUS_PARAM }, { skip });
   const [fetchPage] = useLazyAllGroupsQuery();

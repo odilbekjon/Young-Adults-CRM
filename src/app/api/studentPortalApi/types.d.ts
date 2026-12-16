@@ -1,11 +1,7 @@
-// Swagger only expands a response body for GET /student-portal/attendances
-// (confirmed via a real executed "Try it out" call); every other endpoint
-// below shows just "200 / No links". Those six are typed from the
-// endpoint's own description text, normalized defensively with fallback
-// field-name variants in studentPortalApi.tsx — the same approach this
-// codebase already uses for groupHistory/groupComments/studentGroups
-// whenever Swagger doesn't expand a response body — rather than asserted
-// as a certain shape.
+// Swagger expands a response body only for GET /student-portal/attendances; the other six endpoints
+// show just "200 / No links", so they are typed from the endpoint descriptions and normalized
+// defensively with fallback field-name variants in studentPortalApi.tsx. The shapes are not
+// asserted as certain.
 
 // GET /student-portal/attendances — "Talabaning barcha guruhlar kesimida
 // shaxsiy davomat tarixi." Confirmed real shape: {success, data: [...]}.

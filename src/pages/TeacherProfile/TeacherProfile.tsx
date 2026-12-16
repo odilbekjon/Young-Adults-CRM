@@ -769,14 +769,10 @@ export const TeacherProfile = () => {
   // ACTIVE only (same convention as Header's own branch dropdown).
   const branches = (branchesData?.data ?? []).filter((b) => b.status === "ACTIVE");
 
-  // GET /teachers/{id} carries no group list, so it comes from GET /groups
-  // filtered by this teacher on the server (useActiveGroups). Every ACTIVE
-  // group is listed, whether or not its training end date has passed — the
-  // Teachers page count reads the same hook.
-  //
-  // A group's own `students` list still names members who left it or were
-  // archived, so the roster (and the number on the card) is the corrected one
-  // from useLiveGroupRosters - the people the group's own page shows as members.
+  // GET /teachers/{id} carries no group list, so it comes from GET /groups filtered by this teacher
+  // on the server (useActiveGroups); every ACTIVE group is listed, as the Teachers page count does.
+  // A group's own `students` still names members who left, so the roster and the card's number come
+  // from useLiveGroupRosters: the people the group's page shows as members.
   const rosters = useLiveGroupRosters(activeGroups, !id);
   const teacherGroups: ProfileGroup[] = useMemo(() => {
     return activeGroups.map((g) => ({

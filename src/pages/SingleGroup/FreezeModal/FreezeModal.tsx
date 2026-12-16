@@ -22,14 +22,11 @@ export const FreezeModal = ({ open, onClose, isSaving, onConfirm }: FreezeModalP
   const [recalculateBalance, setRecalculateBalance] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Reset the form whenever the modal is closed, however that happens
-  // (Cancel, backdrop click, or the parent closing it after a successful
-  // save) — the parent controls `open` directly on success, so this can't
-  // rely on a local handleClose alone.
+  // Reset the form whenever the modal closes, however that happens (the parent controls `open` on
+  // success, so a local handleClose alone is not enough).
   //
-  // No date is pre-picked: the field starts empty and staff enter the day
-  // themselves (POST /student-groups/{id}/freeze requires startDate, so
-  // submitting without one says "Select a start date").
+  // No date is pre-picked: POST /student-groups/{id}/freeze requires startDate, so submitting
+  // without one says "Select a start date".
   useEffect(() => {
     if (!open) {
       setReason("");

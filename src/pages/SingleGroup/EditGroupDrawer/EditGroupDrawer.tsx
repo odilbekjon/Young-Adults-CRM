@@ -86,9 +86,8 @@ const SelectField = ({
 interface EditGroupFormState {
   name: string;
   courseId: string;
-  // A group can have more than one teacher (GroupDetail.teachers is an
-  // array) — this used to be a single string and silently dropped every
-  // teacher but the first on save, permanently losing co-teachers.
+  // A group can have more than one teacher (GroupDetail.teachers is an array); all of them are kept
+  // on save.
   teacherIds: string[];
   roomId: string;
   days: GroupDay[];

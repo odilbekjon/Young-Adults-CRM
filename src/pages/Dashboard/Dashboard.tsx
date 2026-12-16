@@ -50,10 +50,9 @@ const mapDaysType = (daysType: string): ScheduleTab => {
 const DAYS_LEFT_THRESHOLD = 5;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-// Backend sends trainingStart/End either as a plain date ("2026-07-01") or a full
-// ISO datetime ("2026-07-01T00:00:00.000Z") — only the date part is used, and an
-// unparseable value yields null instead of throwing (Intl.format throws RangeError
-// on an Invalid Date, which used to crash the whole Dashboard).
+// trainingStart/End arrive as a plain date or a full ISO datetime; only the date part is used, and
+// an unparseable value yields null instead of throwing (Intl.format throws RangeError on an Invalid
+// Date).
 const parseDay = (d: string | null | undefined): Date | null => {
   if (!d) return null;
   const date = new Date(`${d.slice(0, 10)}T00:00:00`);
@@ -140,18 +139,12 @@ export const Dashboard = () => {
     loadRevenueChart().catch(() => { /* the chart's own Suspense reports a failure */ });
   }, []);
 
-  // Coming back to the Dashboard within baseApi's cache window costs no
-  // requests: whatever the user changed in the meantime has already evicted the
-  // affected entries (the dashboard queries provide the tags of the data they
+  // Coming back within baseApi's cache window costs no requests; changes made meanwhile have
+  // already evicted the affected entries (the dashboard queries provide the tags of the data they
   // are computed from, see dashboardApi).
   //
-  // All eight stat cards are read from the ONE GET /dashboard/stats answer (see
-  // statCounts): they appear together, and nothing is downloaded just to be
-  // counted. They used to be assembled from nine other requests - the leads,
-  // debtors, payments and left-students lists, and every page of the active
-  // memberships plus the accounts list for "Active students" (several MB) - which
-  // is what made the page slow and filled the cards in one by one. The cards
-  // further down the page start only once they are about to scroll into view.
+  // All eight stat cards come from the ONE GET /dashboard/stats answer (see statCounts), so they
+  // appear together. The cards further down start only once they are about to scroll into view.
   const { data: statsData, isLoading: statsLoading } = useDashboardStatsQuery();
   const statValues = statCounts(statsData?.data);
 

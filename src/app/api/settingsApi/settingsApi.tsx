@@ -23,9 +23,8 @@ const normalizeSettings = (raw: unknown): GeneralSettings => {
 
 export const settingsApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
-        // GET /settings — "Umumiy sozlamalarni olish (Redis orqali keshlangan)".
-        // Confirmed live: requires a `branchId` query param naming one real,
-        // specific branch — see GeneralSettingsRequest's doc comment.
+        // GET /settings ("Umumiy sozlamalarni olish (Redis orqali keshlangan)") requires a
+        // `branchId` query param naming one specific branch; see GeneralSettingsRequest.
         generalSettings: builder.query<GeneralSettings, GeneralSettingsRequest>({
             query: ({ branchId }) => ({
                 url: `${PATHS.SETTINGS}?branchId=${encodeURIComponent(branchId)}`,

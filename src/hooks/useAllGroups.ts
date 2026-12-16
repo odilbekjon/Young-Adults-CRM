@@ -8,27 +8,16 @@ const PAGE_LIMIT = 100;
 // tiny chunks must not turn one visit into thousands of requests.
 const MAX_PAGES = 100;
 
-// EVERY group of the selected branch, whatever its status (running, archived,
-// completed) unless `status` is given: a payment made in a group that was archived
-// since still needs that group's course and teachers.
+// EVERY group of the selected branch, whatever its status, unless `status` is given: a payment made
+// in a group archived since still needs its course and teachers. `tagId` and `status` narrow the
+// list server-side and go with every page.
 //
-// Page 1 is a plain cached query (the one the Groups page reads). GET /groups is
-// paged, so the later pages are read too, one request at a time, when
-// meta.totalPages says there are any — a group past page 1 would otherwise be
-// silently missing. A page that fails ends the walk: the pages read so far still
-// count, and the next visit asks again.
+// Page 1 is a plain cached query; later pages are read one at a time when meta.totalPages says
+// there are any. A failed page ends the walk (pages read so far still count). Groups come back A ->
+// Z by name.
 //
-// The groups come back A -> Z by name (every page together, not page by page), so
-// every filter or picker built on them is alphabetical.
-//
-// isLoading is true until the whole walk is over, so a caller that filters by
-// what the groups say does not briefly show "nothing matches". A page that lists
-// the groups itself can use isFirstPageLoading / isError instead and show page 1 at
-// once, the rest joining as it arrives.
-//
-// `tagId` and `status` narrow the list server-side, like the Groups page's Tags
-// filter and its Archive filter: they go with every page, and the pages walked are
-// the pages of that narrowed answer.
+// isLoading stays true until the whole walk is over; a page that lists the groups itself can use
+// isFirstPageLoading / isError and show page 1 at once.
 export const useAllGroups = (
   { skip = false, tagId, status }: { skip?: boolean; tagId?: string; status?: string } = {},
 ): { groups: Group[]; isLoading: boolean; isFirstPageLoading: boolean; isError: boolean } => {

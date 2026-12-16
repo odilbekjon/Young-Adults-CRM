@@ -18,24 +18,17 @@ import {
 
 // Single source of truth for "who is this user and what may they see".
 //
-// Role: known immediately from the login response (persisted with the token
-// in the Redux auth slice), then kept authoritative by GET /auth/me — if the
-// two ever disagree (e.g. a session persisted before the role was stored, or
-// the account's role changed) /auth/me wins and the stored role is corrected.
+// Role: known from the login response, then kept authoritative by GET /auth/me (it wins when the
+// two disagree).
 //
 // Access to staff routes/nav items (see PermissionRoute + Sidebar):
-//   - SUPERADMIN/CEO                       -> everything (CEO = the system
-//     role, or any account holding the "CEO" position, e.g. an ADMIN created
-//     in Settings > Staff with that position)
-//   - /auth/sidebar {allAccess:true}       -> everything
-//   - ADMIN whose label list is empty in BOTH /auth/sidebar and /auth/me's
-//     rolePermissions (or whose /auth/sidebar call failed and /auth/me has
-//     none either) -> everything ("high role" fallback: an empty `labels`
-//     array from the backend must never lock an ADMIN out of the whole CRM)
-//   - any other staff role                 -> only the labels it actually holds
-//     (union of /auth/sidebar `labels` and /auth/me `rolePermissions`)
-// TEACHER and STUDENT never get the implicit "everything" access — their
-// reachable routes are governed by ProtectedRoute/StudentRoute instead.
+//  - SUPERADMIN/CEO (the system role, or any account holding the "CEO" position) -> everything
+//  - /auth/sidebar {allAccess:true} -> everything
+//  - ADMIN with an empty label list in BOTH /auth/sidebar and /auth/me's rolePermissions ->
+//    everything (an empty `labels` array must never lock an ADMIN out)
+//  - any other staff role -> only the labels it holds (union of /auth/sidebar `labels` and /auth/me
+//    `rolePermissions`)
+// TEACHER and STUDENT never get implicit access; ProtectedRoute/StudentRoute govern them.
 export const useAuth = () => {
   const dispatch = useDispatch<AppDispatch>();
   const token = useSelector((state: RootState) => state.auth.token);

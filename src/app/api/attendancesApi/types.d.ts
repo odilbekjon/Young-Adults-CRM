@@ -82,12 +82,9 @@ export interface AttendanceReportQueryArgs {
   limit?: number;
 }
 
-// Backend's exact row envelope for /attendances/report isn't documented
-// beyond the endpoint description ("date, student name, phone, status,
-// group, teacher, attendance status"); normalizeReportRow in
-// attendancesApi.tsx maps the plausible field-name variants (flat or
-// nested under student/group/teacher) into this shape rather than a
-// literal mirror of the raw response.
+// The row envelope of /attendances/report is not documented beyond its description;
+// normalizeReportRow in attendancesApi.tsx maps the plausible field-name variants (flat or nested
+// under student/group/teacher) into this shape.
 export interface AttendanceReportRow {
   id: string;
   date: string | null;

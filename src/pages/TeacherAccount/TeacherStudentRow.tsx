@@ -1,11 +1,7 @@
-// One roster row of the TEACHER Account → Profile → selected-group panel. Hovering
-// (or focusing, or tapping) it opens the same teacher card as the group page
-// roster (TeacherStudentHoverCard): balance status — debtor / no debt, never an
-// amount —, phone, the day the student joined the group and the day billing
-// became active. Data comes only from GET /teacher-portal/groups/{id}/students; no
-// staff endpoint (GET /students/{id} and the like) is called from a teacher
-// session. A teacher must not open the student profile, so there is deliberately
-// no "Go to profile" link and the row itself is not clickable.
+// One roster row of the TEACHER Account > Profile group panel. Hovering, focusing or tapping it
+// opens the teacher card (TeacherStudentHoverCard). Data comes only from GET
+// /teacher-portal/groups/{id}/students; no staff endpoint is called. A teacher must not open the
+// student profile, so there is no "Go to profile" link and the row is not clickable.
 import { useTranslation } from "react-i18next";
 import { Box, Typography } from "@mui/material";
 import type { TeacherPortalGroupStudent } from "../../app/api/teacherPortalApi/types";

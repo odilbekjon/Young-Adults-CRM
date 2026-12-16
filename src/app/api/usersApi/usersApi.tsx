@@ -201,11 +201,9 @@ export const usersApi = baseApi.injectEndpoints({
             transformResponse: (response: unknown) => normalizeStaffUser(pickRow(response)),
             providesTags: ["staff"],
         }),
-        // GET /users/{id}/for-edit — confirmed live (2026-09) to be a
-        // DIFFERENT, flatter shape than GET /users/{id} (see StaffUserForEdit):
-        // it's the one endpoint that actually returns branchIds/gender/
-        // birthdate for prefilling the edit form, which the list/detail
-        // shapes don't carry.
+        // GET /users/{id}/for-edit has a flatter shape than GET /users/{id} (see StaffUserForEdit):
+        // it is the only endpoint that returns branchIds/gender/birthdate for prefilling the edit
+        // form.
         staffUserForEdit: builder.query<StaffUserForEdit, string>({
             query: (id) => ({
                 url: `${PATHS.USERS}/${id}/for-edit`,

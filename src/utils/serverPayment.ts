@@ -1,11 +1,7 @@
-// The monthly server payment reminder (FRONTEND_INTEGRATION_DOCS.md §1). The
-// backend returns it ONLY to SUPERADMIN/CEO accounts, on GET /auth/me,
-// /settings, /branches and /branches/:id - either as flat keys on the object or
-// grouped in `serverPaymentInfo`. Every key has aliases (daysLeft /
-// daysUntilPayment, nextPaymentDate / paymentDate, isWarning /
-// buOgohlantirishmi), so each is read through its aliases. The backend decides
-// WHEN to warn (`isWarning`: 5 days or fewer before the payment day); the
-// frontend only shows what it says.
+// The monthly server payment reminder (FRONTEND_INTEGRATION_DOCS.md §1). The backend returns it
+// ONLY to SUPERADMIN/CEO accounts, on GET /auth/me, /settings, /branches and /branches/:id, as flat
+// keys or grouped in `serverPaymentInfo`; each key is read through its aliases. The backend decides
+// WHEN to warn (`isWarning`); the frontend only shows it.
 
 export interface ServerPaymentInfo {
   serverPaymentDate?: number;

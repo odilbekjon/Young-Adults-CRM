@@ -1065,15 +1065,9 @@ const SideCard = ({
 );
 
 /* ─── GROUP CARD ─────────────────────────────────────── */
-// `membership` comes from GET /students/{id}/groups — real per-membership
-// data (status, dates, teachers, course), not the mock TEACHERS_DATA lookup
-// this card used to fall back to (which meant Course/Room/Price/Teacher
-// always showed placeholder values regardless of the student's real groups).
-// Layout follows the reference design: chip = the group's own name (this
-// backend names groups things like "IT Friends"/"Deep Science" — confirmed
-// by those exact strings showing up as group badges elsewhere, e.g. the
-// payments table's group tag), heading = the course name, status is shown
-// as colored text next to the date range rather than as the chip.
+// `membership` comes from GET /students/{id}/groups (real per-membership status, dates, teachers,
+// course). The chip is the group's own name, the heading the course name, and the status is shown
+// as coloured text next to the date range.
 const GROUP_STATUS_TEXT: Record<string, { color: string; fallback: string }> = {
   ACTIVE:    { color: "var(--color-primary)", fallback: "Active (Learns)" },
   PROBATION: { color: "var(--color-warning)", fallback: "Trial" },
@@ -1309,11 +1303,8 @@ const formatItemStamp = (iso: string) => {
 };
 
 /* ─── SIMPLE HISTORY / COMMENTS / SMS LIST ───────────── */
-// Shared renderer for the Comments/SMS/History tabs — same envelope
-// (id/primary text/secondary line/date), just fed by whichever endpoint is
-// active. Keeps these three tabs, which previously showed a static "No data
-// available" with nothing wired up at all, visually consistent with each
-// other.
+// Shared renderer for the Comments/SMS/History tabs: the same envelope (id, primary text, secondary
+// line, date), fed by whichever endpoint is active.
 const SimpleHistoryList = ({
   items, isLoading, isError, emptyLabel,
 }: {
@@ -1363,18 +1354,11 @@ export const StudentProfile = () => {
   // the for-edit values are laid over it (empty ones are skipped).
   const { data: forEditData } = useStudentForEditQuery(id ?? "", { skip: !id });
   const { data: groupMemberships, isLoading: isGroupMembershipsLoading } = useStudentGroupMembershipsQuery(id ?? "", { skip: !id });
-  // Confirmed live (2026-09-25): GET /students/{id}/groups' own `id` field
-  // IS the group's real id, not a separate membership-row id — a student
-  // can only have one membership per group, so the backend keys each entry
-  // by the group itself. freeze/unfreeze/PATCH .../status all need the
-  // *membership row's* id instead (StudentGroupRecord.id from GET
-  // /student-groups?studentId=, the same resource SingleGroup.tsx uses),
-  // so that list is cross-referenced here the other way round — groupId ->
-  // real membership id — to resolve the id those calls actually need.
-  // limit defaults to 10 — a student with more group-membership history
-  // than that (frozen/archived groups included) would silently lose the
-  // mapping for the rest. A high limit here mirrors SingleGroup's own
-  // studentGroups fetch.
+  // GET /students/{id}/groups' own `id` IS the group's id, not a membership-row id (a student has
+  // one membership per group). freeze/unfreeze/PATCH .../status need the membership row's id
+  // (StudentGroupRecord.id from GET /student-groups?studentId=), so that list is cross-referenced
+  // groupId -> membership id. Its limit defaults to 10, so a high limit is passed, as in
+  // SingleGroup's own studentGroups fetch.
   const { data: studentGroupRecords } = useStudentGroupsQuery({ studentId: id ?? "", limit: 500 }, { skip: !id });
   // A student can have several rows for one group (an ended INACTIVE one and a
   // newer live one) - every action must hit the LIVE row, else the newest.
@@ -1432,10 +1416,9 @@ export const StudentProfile = () => {
     }
     return mapApiStudentToFlat(merged);
   }, [data, forEditData, branchesData]);
-  // GET /branches includes soft-deleted (status: "DELETED") and deactivated
-  // (status: "INACTIVE") branches — filter to ACTIVE only, same as Header's
-  // own branch dropdown, so this picker can't transfer a student into a
-  // branch that no longer exists.
+  // GET /branches includes DELETED and INACTIVE branches; only ACTIVE ones are offered, like
+  // Header's branch dropdown, so a student cannot be transferred into a branch that no longer
+  // exists.
   const branchOptions = useMemo(
     () => (branchesData?.data ?? []).filter((b) => b.status === "ACTIVE").map((b) => ({ id: b.id, name: b.name })),
     [branchesData]

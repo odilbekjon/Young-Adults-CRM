@@ -1,11 +1,7 @@
 export type PaymentProvider = "MANUAL" | "PAYME" | "CLICK" | "UZUM" | "STRIPE" | "PAYPAL";
 
-// PATCH /finance/payments/{id} — confirmed live against the real backend
-// (2026-09): a fake id returns {"error":["To'lov topilmadi"]} (404, a real
-// "not found" business error, not a route-missing 404), proving this route
-// exists even though it wasn't visible in the Swagger screenshots this app
-// was otherwise built from. multipart/form-data, same fields as create,
-// all optional (partial update).
+// PATCH /finance/payments/{id} ("To'lovni tahrirlash"): multipart/form-data with the same fields as
+// create, all optional (partial update).
 export interface UpdatePaymentRequest extends Partial<CreatePaymentRequest> {
   id: string;
 }
@@ -18,11 +14,10 @@ export interface CreatePaymentRequest {
   branchId: string;
   groupId?: string;
   date?: string;
-  // "Qaysi oy uchun to'lov qilinmoqda (YYYY-MM-DD)" per Swagger — distinct
-  // from `date` (when the payment was made). This is what backend's
-  // GET /finance/payments/{id}/receipt paidMonths is computed from, so
-  // omitting it (as this app previously did) leaves that receipt field
-  // permanently empty/wrong for every new payment.
+  // "Qaysi oy uchun to'lov qilinmoqda (YYYY-MM-DD)" per Swagger: the month the payment is for,
+  // distinct from `date` (when it was made). The backend computes GET
+  // /finance/payments/{id}/receipt's paidMonths from it, so omitting it leaves that receipt field
+  // empty.
   forMonth?: string;
   notes?: string;
   receiptUrl?: File;
@@ -88,13 +83,10 @@ export interface DebtorsQueryArgs {
   paymentMethodId?: string;
 }
 
-// Backend's exact row envelope for /finance/debtors isn't documented beyond
-// the endpoint description ("dynamically computes each student's balance
-// across their groups' course prices and entered payments, returns those
-// with a debt, sorted largest debt first"); normalizeDebtorRow in
-// financeApi.tsx maps plausible field-name variants (flat or nested under
-// student/group) into this shape rather than a literal mirror of the raw
-// response.
+// The row envelope of /finance/debtors is not documented beyond its description ("dynamically
+// computes each student's balance across their groups' course prices and entered payments, returns
+// those with a debt, sorted largest debt first"); normalizeDebtorRow in financeApi.tsx maps the
+// plausible field-name variants into this shape.
 export interface DebtorRow {
   id: string;
   studentId: string | null;
@@ -156,7 +148,7 @@ export interface UpdateDebtResponse {
   data?: unknown;
 }
 
-// GET /finance/payment-methods — response shape confirmed live (2026-09).
+// GET /finance/payment-methods response shape.
 export interface PaymentMethod {
   id: string;
   name: string;
@@ -208,7 +200,7 @@ export interface FinanceDeleteResponse {
   message?: string;
 }
 
-// GET /finance/expense-categories — response shape confirmed live (2026-09).
+// GET /finance/expense-categories response shape.
 export interface ExpenseCategory {
   id: string;
   name: string;
@@ -311,10 +303,9 @@ export interface ExpensesResult {
   meta: FinanceListMeta;
 }
 
-// GET /finance/payments — the full payments registry (list), distinct from
-// the single POST /finance/payments mutation above. Row shape confirmed
-// live (2026-09): nested student/group/branch/paymentMethod/createdBy
-// objects, plus provider/transactionId/receiptUrl alongside status.
+// GET /finance/payments: the full payments registry (list), distinct from the single POST
+// /finance/payments mutation above. Rows nest student/group/branch/paymentMethod/createdBy objects,
+// plus provider/transactionId/receiptUrl alongside status.
 export interface PaymentRow {
   id: string;
   amount: number;
@@ -367,9 +358,8 @@ export interface PaymentsRangeResult {
   rows: PaymentRow[];
 }
 
-// GET /finance/payments/{id} — plain detail row. Not yet confirmed live
-// against a real response (only the list and the /receipt variant below
-// have been); kept as a defensive superset of PaymentRow until confirmed.
+// GET /finance/payments/{id}: plain detail row, a defensive superset of PaymentRow (not yet seen
+// against a real response).
 export interface PaymentDetail extends PaymentRow {
   checkNumber: string | null;
   teacherName: string | null;
@@ -377,11 +367,9 @@ export interface PaymentDetail extends PaymentRow {
   balance: number | null;
 }
 
-// GET /finance/payments/{id}/receipt — the dedicated print endpoint,
-// confirmed live (2026-09): a much smaller, print-oriented shape than
-// PaymentDetail — no status/teacher/course-price/balance, but a
-// receiptNumber, the payment method as a plain name string, a `cashier`
-// (creator id only, no name), and a `paidMonths` list.
+// GET /finance/payments/{id}/receipt: the print endpoint, a smaller shape than PaymentDetail: no
+// status/teacher/course-price/balance, but a receiptNumber, the payment method as a plain name
+// string, a `cashier` (creator id only, no name) and a `paidMonths` list.
 export interface PaymentReceiptStudent {
   id: string;
   name: string;
@@ -419,7 +407,7 @@ export interface PaymentReceipt {
   paidMonths: string[];
 }
 
-// GET /finance/stats — response shape confirmed live (2026-09).
+// GET /finance/stats response shape.
 export interface FinanceStats {
   totalIncomeThisMonth: number;
   totalExpensesThisMonth: number;
@@ -461,10 +449,8 @@ export interface CreateWithdrawalResponse {
   data: unknown;
 }
 
-// GET /finance/withdrawals — row shape confirmed live (2026-09): the field
-// guessed as `comment`/`notes`/`description` is actually `reason`, and a
-// `recipientName` (who the cash was paid out to) exists but wasn't
-// captured at all before.
+// GET /finance/withdrawals row: `reason` (not comment/notes/description) and `recipientName` (who
+// the cash was paid out to).
 export interface WithdrawalRow {
   id: string;
   amount: number;
@@ -493,10 +479,8 @@ export interface FinanceTotalResult {
   total: number;
 }
 
-// GET /finance/debtors/{studentId}/receipt — response shape confirmed live
-// (2026-09): nested student/branch objects, a `groups` array (each group the
-// student is enrolled in, with its price) rather than a single group name,
-// and a full charged/paid/debt breakdown rather than just a balance.
+// GET /finance/debtors/{studentId}/receipt: nested student/branch objects, a `groups` array (each
+// enrolled group with its price) and a full charged/paid/debt breakdown.
 export interface DebtorReceiptStudent {
   id: string;
   name: string;

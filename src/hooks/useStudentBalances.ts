@@ -7,18 +7,13 @@ import { studentsApi } from "../app/api/studentsApi";
 // balances are requested this many students at a time.
 const BALANCE_BATCH_SIZE = 3;
 
-// Student balance as the student profile shows it: GET /students/{id}.balance
-// — the single figure the profile badge, the Outstanding-balance card, the
-// Students list and the group roster are all keyed off. Other places that
-// derive a debt another way (Finance > Debtors) use this to show the very same
-// number. Fetches each id once through the shared RTK cache (the profile's own
-// query), a few at a time, and returns { [studentId]: balance } as they arrive.
+// Student balance as the profile shows it: GET /students/{id}.balance, the figure the profile
+// badge, Outstanding-balance card, Students list and group roster are keyed off. Fetches each id
+// once through the shared RTK cache, a few at a time, and returns { [studentId]: balance } as they
+// arrive.
 //
-// When `ids` change while the reads of the old ones are still going (the Debtors page
-// clicked from page 2 to page 5 at once), the old walk stops after the batch in flight:
-// its remaining ids are not on screen any more and are asked for only if they come back.
-// When `refreshKey` changes (the list the ids come from was reloaded after a payment or
-// a debt edit), the balances already read are stale and are read again.
+// When `ids` change mid-walk the old walk stops after the batch in flight; when `refreshKey`
+// changes the balances read so far are stale and are read again.
 export const useStudentBalances = (ids: string[], skip = false, refreshKey?: unknown): Record<string, number> => {
   const dispatch = useDispatch<AppDispatch>();
   const [balances, setBalances] = useState<Record<string, number>>({});

@@ -1,10 +1,6 @@
-// GET /sms/auto-settings — "Barcha Avto-SMS sozlamalarini olish (yoki yo'q
-// bo'lsa yaratish)": har bir avto-SMS turi uchun standart qatorni qaytaradi
-// (yo'q bo'lsa backend o'zi yaratadi). Har bir qatorning to'liq shakli
-// Swagger'da faqat PATCH /sms/auto-settings/{type} body'si orqali ma'lum
-// ({isActive, template}) — shu sabab list elementini path bilan bog'lovchi
-// `type` maydoni ham qo'shilgan (studentsApi/teachersApi'dagi *Ref pattern
-// bilan bir xil ehtiyotkorlik).
+// GET /sms/auto-settings returns a default row per auto-SMS type (the backend creates missing
+// ones). The full row shape is known from Swagger only through the PATCH /sms/auto-settings/{type}
+// body ({isActive, template}), so the `type` field linking a list item to its path is added too.
 export interface AutoSmsSetting {
   id?: string;
   branchId?: string | null;
@@ -13,13 +9,9 @@ export interface AutoSmsSetting {
   template: string;
 }
 
-// GET /sms/auto-settings — confirmed live (2026-09-24) that a `branchId`
-// query param is actually required, unlike most endpoints where the
-// x-branch-id header alone is enough — omitting it 400s with "So'rov
-// ma'lumotlari noto'g'ri" ("request data invalid") even though nothing else
-// about the request is wrong. The literal string "all" is accepted (same
-// convention as teachersApi's teachersSelect) when no specific branch is
-// selected.
+// GET /sms/auto-settings requires a `branchId` query param (omitting it answers 400 "So'rov
+// ma'lumotlari noto'g'ri"), unlike most endpoints where the x-branch-id header is enough. The
+// literal "all" is accepted when no specific branch is selected (as teachersApi's teachersSelect).
 export interface AutoSmsSettingsRequest {
   branchId: string;
 }
@@ -105,11 +97,10 @@ export interface SendSmsToTeachersResponse {
   message?: string;
 }
 
-// GET /sms/history — query: search, status, page, limit, branchId, role.
-// Confirmed live: {success, message, data: {data: [...], total, ...}} where a
-// row is {id, userId, phone, message, status ("FAILED" ...), providerError,
-// createdAt, branchId, user: {id, name, role}}. The envelope's pagination
-// fields aren't fully visible in Swagger, so they are read defensively.
+// GET /sms/history query: search, status, page, limit, branchId, role. Response: {success, message,
+// data: {data: [...], total, ...}}, a row being {id, userId, phone, message, status ("FAILED" ...),
+// providerError, createdAt, branchId, user: {id, name, role}}. The pagination fields are read
+// defensively.
 export interface SmsHistoryRequest {
   search?: string;
   status?: string;

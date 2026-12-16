@@ -8,22 +8,15 @@ import { useAuth } from "./useAuth";
 
 const allCourses = coursesApi.endpoints.allCourses;
 
-// The courses of every branch the account can work in - for a screen that has to
-// find a course by id wherever it sits (a group's own course, a course opened from
-// a direct link) or to offer another branch's courses (moving a group), whatever
-// the header says.
+// The courses of every branch the account can work in, for a screen that must find a course by id
+// wherever it sits or offer another branch's courses, whatever the header says.
 //
-// It reads each branch with the request every role is allowed to make for a branch
-// of its own - GET /courses?branchId=X with x-branch-id: X, the one Settings >
-// Courses sends - and puts the answers together. It never asks for
-// "x-branch-id: all": only an account allowed to see every branch at once can rely
-// on that, and for a branch director or an admin it left these screens without
-// their courses. A CEO's branches are all the active ones, so the CEO gets every
-// course the same way.
+// It reads each branch with GET /courses?branchId=X and x-branch-id: X (the request every role may
+// make for its own branch) and puts the answers together. It never asks for "x-branch-id: all",
+// which only an account that sees every branch can rely on. A CEO's branches are all the active
+// ones.
 //
-// The answers are read from the shared RTK Query cache, so a course archived,
-// restored or edited elsewhere shows here at once, and a branch whose list was
-// already fetched (the Groups form, Settings > Courses) is not fetched again.
+// Answers come from the shared RTK Query cache, so edits made elsewhere show here at once.
 export const useEveryBranchCourses = ({ skip = false }: { skip?: boolean } = {}): {
   data: { data: Course[] } | undefined;
   courses: Course[];

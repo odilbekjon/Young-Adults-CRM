@@ -1,10 +1,6 @@
-// Swagger doesn't expand a response body for any of the seven
-// /teacher-portal/* endpoints (each shows only "200", no schema) — every
-// shape below is inferred from the endpoint's own description text and
-// normalized defensively with fallback field-name variants in
-// teacherPortalApi.tsx, the same approach already used for
-// studentPortalApi and groupsApi's normalizeHistory whenever Swagger
-// doesn't expand a response body. Not asserted as a certain shape.
+// Swagger expands no response body for any of the seven /teacher-portal/* endpoints, so every shape
+// below is inferred from the endpoint descriptions and normalized defensively with fallback field
+// names in teacherPortalApi.tsx (as studentPortalApi does). Not asserted as certain.
 
 // GET /teacher-portal/dashboard — "tizimga kirgan o'qituvchining bugungi
 // darslari, jami o'quvchilari va aktiv guruhlari sonini qaytaradi."

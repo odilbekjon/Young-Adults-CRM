@@ -29,18 +29,12 @@ const hintStyle: React.CSSProperties = { fontSize: 12, color: "var(--color-text-
 const todayISO = todayLocalISO;
 
 // "Return money" and "Write-off", opened from the chevron next to "Add payment".
-//
-//  - Return money = the student gets cash back (e.g. paid for a course they
-//    left). Money physically leaves the cashbox, so it is recorded through the
-//    existing POST /finance/withdrawals (recipient = the student, chosen payment
-//    method, branch from the header, the comment goes into `reason`).
-//    NOTE: that endpoint knows nothing about the student, so the student's
-//    balance is not reduced by it — the backend needs to link it (see report).
-//  - Write-off = part of the student's debt is forgiven: no cash moves, the
-//    balance simply goes up by the amount and the reason is audited. There is no
-//    such route in the documented backend yet — POST /students/{id}/write-off
-//    is the proposed contract (see WriteOffStudentRequest), so until it exists
-//    submitting shows the server's error.
+//  - Return money: the student gets cash back. It is recorded through POST /finance/withdrawals
+//    (recipient = the student, chosen payment method, header branch, comment in `reason`). That
+//    endpoint knows nothing about the student, so their balance is not reduced.
+//  - Write-off: part of the debt is forgiven (no cash moves). POST /students/{id}/write-off is a
+//    proposed contract (see WriteOffStudentRequest); until the backend has it, submitting shows the
+//    server's error.
 export const StudentBalanceActionDrawer = ({
   action, onClose, studentId, studentName, memberships,
 }: {

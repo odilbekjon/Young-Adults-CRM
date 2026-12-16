@@ -129,10 +129,8 @@ export const Staff = () => {
 
   useEffect(() => { setPage(1); }, [debouncedSearch, statusFilter, selectedBranchId]);
 
-  // GET /users only ever returns ADMIN/SUPERADMIN accounts — teachers have
-  // their own dedicated page (/teachers) and are deliberately NOT merged in
-  // here anymore (they used to be; product direction is that Employees
-  // shows staff accounts only).
+  // GET /users only returns ADMIN/SUPERADMIN accounts; teachers have their own page (/teachers) and
+  // are deliberately not merged in: Employees shows staff accounts only.
   const usersQueryArgs = useMemo(
     () => ({
       search: debouncedSearch || undefined,
@@ -271,12 +269,10 @@ export const Staff = () => {
     setOpen(true);
   };
 
-  // GET /users/{id}/for-edit is the only endpoint that actually returns
-  // branchIds/gender/birthdate (confirmed live, 2026-09) — the already-
-  // cached list row (StaffUser) doesn't carry those, so prefilling from it
-  // alone used to silently blank them out on every edit. The drawer opens at
-  // once on a spinner and fills in when the answer arrives; the list row
-  // supplies what for-edit doesn't name (the member's other positions, role).
+  // GET /users/{id}/for-edit is the only endpoint that returns branchIds/gender/birthdate; the
+  // cached list row (StaffUser) does not carry them. The drawer opens at once on a spinner and
+  // fills in when the answer arrives; the list row supplies what for-edit does not name (the
+  // member's other positions, role).
   const openEditDrawer = async () => {
     const memberId = selectedMember?.id;
     handleCloseMenu();

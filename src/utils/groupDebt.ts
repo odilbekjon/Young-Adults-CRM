@@ -1,16 +1,11 @@
 import { decimalToNumber } from "./decimal";
 
-// Whether a group-roster row says its student owes for THIS group
-// (FRONTEND_INTEGRATION_DOCS.md §2): `buQarzmi` (aliases hasDebt / isDebtor /
-// isDebt) is the verdict, `debt` (aliases debtAmount / groupDebt) the amount. It
-// is about this group alone - the student's account-wide balance, or a debt in
-// another group, plays no part. Every source is tried in order (a membership row
-// and the student object nested in it, say); the first one that says anything
-// wins.
+// Whether a group-roster row says its student owes for THIS group (FRONTEND_INTEGRATION_DOCS.md
+// §2): `buQarzmi` (aliases hasDebt / isDebtor / isDebt) is the verdict, `debt` (debtAmount /
+// groupDebt) the amount. It concerns this group alone, never the account-wide balance. Sources are
+// tried in order; the first that says anything wins.
 //
-// true = owes, false = does not, null = no row says either way (an older backend,
-// or a roster endpoint without these keys) - callers then fall back to whatever
-// else they know, e.g. the signed balance.
+// true = owes, false = does not, null = no row says; callers then fall back to the signed balance.
 const FLAG_KEYS = ["buQarzmi", "hasDebt", "isDebtor", "isDebt"];
 const AMOUNT_KEYS = ["debt", "debtAmount", "groupDebt"];
 

@@ -1,15 +1,12 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { extractApiError } from "../../utils";
 
-// Turns an RTK Query rejection into the short, concrete text shown in a toast
-// after the localized "generic" message: the backend's own message (when it
-// sent one) plus the HTTP status, e.g. "Only ACTIVE students can be frozen
-// [HTTP 400]". A bare "Failed to freeze the student" hid both, which made a
-// backend rejection indistinguishable from a broken button.
+// Turns an RTK Query rejection into the short text shown in a toast after the localized message:
+// the backend's own message plus the HTTP status, e.g. "Only ACTIVE students can be frozen [HTTP
+// 400]".
 //
-// Transport-level failures have no HTTP status: FETCH_ERROR is what fetch
-// reports for a network drop or a CORS/preflight rejection (the browser
-// console's Network tab shows the blocked request in that case).
+// Transport-level failures have no HTTP status: FETCH_ERROR is what fetch reports for a network
+// drop or a CORS/preflight rejection.
 export const describeApiError = (err: unknown): string => {
   const fe = err as Partial<FetchBaseQueryError> | undefined;
   const status = fe?.status;

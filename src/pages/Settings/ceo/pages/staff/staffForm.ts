@@ -6,14 +6,10 @@ import type { CreateUserRequest, StaffUser, StaffUserForEdit, UpdateUserRequest 
 import { fromPhoneInput, toPhoneInput } from "../../../../../utils/formatPhone";
 import { parseTrainingDate } from "../../../../../utils/formatTrainingDate";
 
-// POST /users' `role` (SUPERADMIN/ADMIN) is a legacy field, optional per
-// Swagger (unlike `rolePermissionId`, which is required and is what actually
-// "belgilaydi" — determines — the account's position and permissions). A
-// dedicated "System role" picker duplicated what Position already controls,
-// so this form no longer surfaces one — every staff account created here is
-// sent as ADMIN, the tier this endpoint documents itself as being for
-// ("Faqat SUPERADMIN va ADMIN foydalana oladi"); an existing account's role
-// is never sent back when editing.
+// POST /users' `role` (SUPERADMIN/ADMIN) is a legacy optional field; `rolePermissionId` (required)
+// decides the account's position and permissions. This form has no "System role" picker: every
+// staff account created here is sent as ADMIN, and an existing account's role is never sent back on
+// edit.
 export const DEFAULT_STAFF_ROLE = "ADMIN";
 
 export interface StaffForm {

@@ -1,12 +1,8 @@
-// Student profile → "Attendance" tab (reference: Calendar / List views with
-// Was / Not / Not attended stat cards).
-//
-// Data sources:
-//  - lesson days + the student's own marks for the selected group(s) and
-//    month: attendancesApi's `studentMonthAttendance` (built on the existing
-//    GET /attendances/group/{id}/dates + GET /attendances/group/{id});
-//  - overall all-time stats across every group: GET
-//    /students/{id}/attendance-report (studentsApi).
+// Student profile > Attendance tab (Calendar / List views with Was / Not / Not attended stat
+// cards). Data: attendancesApi's `studentMonthAttendance` (lesson days + the student's marks for
+// the selected group(s) and month, built on GET /attendances/group/{id}/dates and
+// /attendances/group/{id}), and GET /students/{id}/attendance-report for all-time stats across
+// every group.
 import { useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {

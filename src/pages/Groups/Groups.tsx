@@ -166,21 +166,14 @@ const toDaysType = (days: string): string | undefined => {
   return undefined;
 };
 
-// g.students is GET /groups' legacy relation — it keeps listing a student
-// even after they've been removed from the group (status moved to
-// INACTIVE/DELETED on their /student-groups membership), since that removal
-// doesn't touch this relation. SingleGroup already works around the same
-// quirk (see its toLegacyGroup/combinedStudents comments) by treating
-// /student-groups as the authoritative membership list. archivedMembershipKeys
-// (studentId|groupId pairs explicitly confirmed INACTIVE/DELETED via GET
-// /student-groups?status=...) is used here to strip those stale members back
-// out of the legacy relation, rather than trusting its raw length.
+// g.students is GET /groups' legacy relation: it keeps listing a student after their
+// /student-groups membership became INACTIVE/DELETED. archivedMembershipKeys (studentId|groupId
+// pairs confirmed ended via GET /student-groups?status=...) strips those stale members instead of
+// trusting the raw length.
 //
-// A group that is itself archived is the other way round: its students did not
-// "leave", the group ended with them (and the backend may well have ended their
-// memberships with it), so they all still count - the ones its student list still
-// names plus every student whose ended membership is in this group
-// (endedMembers: groupId -> studentIds, from the same two lists).
+// An archived group is the other way round: its students did not leave, the group ended with them,
+// so they all count: those its list still names plus every student whose ended membership is in
+// this group (endedMembers: groupId -> studentIds).
 const toGroupRow = (
   g: Group,
   archivedMembershipKeys: Set<string>,
@@ -547,38 +540,26 @@ export const Groups = () => {
   // forwarded to it as a real server-side tagId filter.
   const [filters, setFilters] = usePersistedState<Filters>("groups:filters", DEFAULT_FILTERS);
 
-  // The Archive and Active filters are answered by the SERVER: GET /groups?status=INACTIVE
-  // (archived) or ?status=ACTIVE (running), paged, so only the groups of that kind are
-  // downloaded - not every group of the branch to pick them out here. (An archived group
-  // from last year used to drop off the list when the list read page 1 of everything
-  // only.) The other views (Completed - derived from the end date -, and "all") need
-  // groups of every status and read them all.
+  // The Archive and Active filters are answered by the SERVER (GET /groups?status=INACTIVE /
+  // ACTIVE, paged), so only that kind of group is downloaded. Completed (derived from the end date)
+  // and "all" read every status.
   //
-  // If the server cannot answer that - it fails (a status value it does not know), or
-  // says there are no such groups at all, which a value it quietly does not match would
-  // say too - the groups are read unfiltered, as every other view does, and the filter
-  // picks them out below, so the list never comes up wrong or empty because of the
-  // status value.
+  // If the server fails (an unknown status value) or answers with no groups at all, the groups are
+  // read unfiltered like every other view and the filter picks them out below.
   const tagId = filters.tags[0] || undefined;
   const archiveView = filters.status === "ARCHIVE";
   const serverStatus = archiveView ? ARCHIVE_STATUS_PARAM : filters.status === "ACTIVE" ? ACTIVE_STATUS_PARAM : undefined;
   const narrowed = useAllGroups({ tagId, status: serverStatus, skip: !serverStatus });
   const narrowedAnswered = Boolean(serverStatus) && !narrowed.isError && (narrowed.isFirstPageLoading || narrowed.groups.length > 0);
-  // EVERY group, not just the first 100 the server sends: GET /groups is paged and
-  // this list used to read page 1 only, so once the branch held more than 100
-  // groups (running and archived together) the oldest silently dropped off the list.
-  // Page 1 shows at once, the later pages join as they arrive.
+  // EVERY group, not just the first 100 the server sends: GET /groups is paged, so the later pages
+  // join as they arrive while page 1 shows at once.
   const everyGroup = useAllGroups({ tagId, skip: narrowedAnswered });
   const listed = narrowedAnswered ? narrowed : everyGroup;
   const { groups: allGroupsData, isFirstPageLoading: groupsLoading, isError: groupsError } = listed;
-  // GET /student-groups, explicitly scoped to status=INACTIVE and
-  // status=DELETED (branch-wide, same two calls SingleGroup already relies
-  // on for its own "archived students" section — confirmed live there that
-  // omitting `status` does NOT reliably exclude these on every query shape,
-  // so an explicit status filter is the only thing trusted to work). Used
-  // below to strip removed members out of each row's "Students" count,
-  // since GET /groups' own `students` relation keeps listing them even
-  // after their membership moved to INACTIVE/DELETED.
+  // GET /student-groups with explicit status=INACTIVE and status=DELETED (branch-wide, the same two
+  // calls SingleGroup uses): omitting `status` does not reliably exclude them. Used to strip
+  // removed members out of each row's "Students" count, since GET /groups' own `students` keeps
+  // listing them.
   const { data: inactiveStudentGroupsData } = useStudentGroupsQuery({
     branchId: selectedBranchId ?? undefined, status: "INACTIVE", limit: 1000,
   });
@@ -603,11 +584,9 @@ export const Groups = () => {
   const [open, setOpen] = useState(false);
   const { data: roomsData } = useAllRoomsQuery(undefined, { skip: !open });
   const { data: branchesData } = useAllBranchesQuery();
-  // GET /teachers/select — the dropdown-specific endpoint for group create/
-  // edit's teacher picker, distinct from GET /teachers used by the Teachers
-  // management page. Using the management list here previously left the
-  // picker empty because its client-side branch-name filter depended on a
-  // `branches` shape that endpoint doesn't reliably return.
+  // GET /teachers/select: the dropdown endpoint for the group create/edit teacher picker, distinct
+  // from GET /teachers (the Teachers management page), whose branch-name filter depends on a
+  // `branches` shape that endpoint does not reliably return.
   const {
     teachers: activeTeachers, isLoading: teachersLoading, isError: teachersError, refetch: refetchTeachers,
   } = useTeacherOptions();
@@ -617,10 +596,9 @@ export const Groups = () => {
     if (open && !teachersLoading && (teachersError || activeTeachers.length === 0)) refetchTeachers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  // GET /courses/select — full course list for the Courses filter (the
-  // filter used to be built from the courses of the already-loaded groups,
-  // so a course without groups, or beyond the page limit, never showed up).
-  // Only the header branch's courses (all of them on "All branches").
+  // GET /courses/select: the full course list for the Courses filter, so a course without groups,
+  // or beyond the page limit, still shows. Only the header branch's courses (all of them on "All
+  // branches").
   const { currentData: courseOptions } = useCoursesSelectQuery({ branchId: selectedBranchId ?? "all" });
   // A saved course filter of another branch must not keep narrowing the list.
   const courseFilterIds = useMemo(() => courseOptions?.map((c) => c.id), [courseOptions]);
@@ -794,15 +772,10 @@ export const Groups = () => {
         }
       : { homeBranchId: defaultBranchId },
   );
-  // GET /courses for the branch the form works in: named in the query and in
-  // this request's own x-branch-id, the same request Settings > Courses makes, so
-  // it is answered for every role that can work in that branch (CEO, branch
-  // director, admin) and follows the form's branch when it changes. Never the
-  // "x-branch-id: all" the form used to send: only a CEO can be expected to be
-  // allowed to ask for every branch at once, and a refused or empty answer left
-  // the picker without courses. With no single branch known (a CEO on "All
-  // branches") nothing is named and the account's own scope decides, which is
-  // what Settings > Courses sends there too.
+  // GET /courses for the branch the form works in, named in the query and in this request's
+  // x-branch-id (the request Settings > Courses makes), so every role that can work in that branch
+  // is answered and the list follows the form's branch. With no single branch known (a CEO on "All
+  // branches") nothing is named and the account's own scope decides.
   const coursesQuery = useAllCoursesQuery({ branchId: scopeBranchId ?? undefined }, { skip: !open });
   // currentData, not data: after a branch switch `data` still holds the previous
   // branch's list until the new one arrives.

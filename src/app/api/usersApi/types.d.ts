@@ -15,14 +15,10 @@ export interface StaffUserBranchRef {
   branch: { id: string; name: string };
 }
 
-// GET /users — confirmed live against the real backend (2026-09): {success,
-// data: [{id, name, email, phone, role, rolePermission, photo, status,
-// createdAt, branches}]}. `branches` was previously undocumented here but
-// is real — used to prefill the edit form's branch picker. No meta was
-// visible in the captured response, so pagination meta is treated as
-// optional/defensive like every other list endpoint in this app whose
-// envelope isn't fully documented. `jobTitle` round-trips on GET too
-// (confirmed 2026-09).
+// GET /users: {success, data: [{id, name, email, phone, role, rolePermission, photo, status,
+// createdAt, branches}]}; `branches` prefills the edit form's branch picker and `jobTitle`
+// round-trips too. No meta was seen, so pagination meta is optional like every list envelope that
+// is not fully documented.
 export interface StaffUser {
   id: string;
   name: string;
@@ -40,11 +36,9 @@ export interface StaffUser {
   branches: StaffUserBranchRef[];
 }
 
-// GET /users/{id}/for-edit — confirmed live (2026-09): {id, name, email,
-// phone, rolePermissionId, photo, gender, birthdate, branchIds} — the
-// dedicated edit-prefill shape, distinct from StaffUser (no `role`/
-// `status`/`createdAt`, but does carry `gender`/`birthdate`/`branchIds`
-// flat, which StaffUser doesn't expose at all).
+// GET /users/{id}/for-edit: {id, name, email, phone, rolePermissionId, photo, gender, birthdate,
+// branchIds}, the dedicated edit-prefill shape: no `role`/`status`/`createdAt`, but `gender`,
+// `birthdate` and `branchIds` flat, which StaffUser does not expose.
 export interface StaffUserForEdit {
   id: string;
   name: string;

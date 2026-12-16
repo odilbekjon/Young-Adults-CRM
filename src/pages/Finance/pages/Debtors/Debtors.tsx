@@ -124,17 +124,12 @@ export const Debtors = () => {
     [filteredRows, currentPage, limit]
   );
 
-  // The amount owed is the student's own balance (GET /students/{id}.balance —
-  // exactly what the student profile shows), not the debtors endpoint's
-  // separately computed figure, so this page can never disagree with the
-  // profile. Rows whose real balance turns out not to be a debt are dropped, and
-  // so are rows whose own debt falls outside the debt amount asked for (the
-  // filter itself works on the figure the list states, which can differ).
-  // The balances come in bulk - ONE list of the students GET /students calls debtors, not
-  // one GET /students/{id} per row on screen (20-50 requests a page turn). Whoever is
-  // not in that list (a positive balance, an archived student, or the list failed) is
-  // read the old way, by id; `data` is the refresh key: the list is reloaded after a
-  // payment or a debt edit, and the balances read one by one before it are read again.
+  // The amount owed is the student's own balance (GET /students/{id}.balance, as the profile
+  // shows), not the debtors endpoint's separate figure, so this page never disagrees with the
+  // profile. Rows whose real balance is not a debt are dropped, and so are rows outside the
+  // requested debt range. Balances come in bulk (ONE list of the students GET /students calls
+  // debtors). Anyone not in it (a positive balance, an archived student, or the list failed) is
+  // read by id; `data` is the refresh key: balances read one by one before a reload are read again.
   const bulk = useDebtorBalances({ branchId: branchId ?? undefined, skip: !data });
   const pageStudentIds = pageRows.map((d) => d.studentId ?? "");
   const notInBulk = bulk.settled ? pageStudentIds.filter((id) => id && !(id in bulk.balances)) : [];

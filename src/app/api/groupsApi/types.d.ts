@@ -327,15 +327,10 @@ export interface ToggleGroupStatusResponse {
   data?: Group;
 }
 
-// ── /student-groups — each row is one student's membership in one group.
-// Its own `id` is distinct from both studentId and groupId, and is what
-// freeze/unfreeze/graduate-trial/update/status/delete below all key off —
-// confirmed against Swagger, which documents this as a full CRUD resource
-// (GET list, GET/{id}, GET/{id}/for-edit, POST, POST/{id}/freeze,
-// POST/{id}/unfreeze, POST/{id}/graduate-trial, PATCH/{id},
-// PATCH/{id}/status, DELETE/{id}). GET envelopes aren't documented beyond a
-// 200 status, so responses are normalized defensively (same approach as
-// GroupHistoryEntry/GroupComment above).
+// ── /student-groups: each row is one student's membership in one group. Its own `id` (distinct
+// from studentId and groupId) is what freeze/unfreeze/graduate-trial/update/status/delete key off
+// (Swagger documents a full CRUD resource). GET envelopes are not documented beyond a 200, so
+// responses are normalized defensively (like GroupHistoryEntry/GroupComment above).
 export type StudentGroupStatus = "PROBATION" | "ACTIVE" | "FROZEN" | "INACTIVE" | "DELETED";
 
 export interface StudentGroupRecord {
@@ -353,15 +348,11 @@ export interface StudentGroupRecord {
   discountReason: string | null;
   createdAt: string | null;
   updatedAt: string | null;
-  // GET /student-groups' Responses section isn't expanded in Swagger (same
-  // situation as the rest of this file), so these are modeled defensively —
-  // same approach archivesApi/types.d.ts takes for ArchiveRecord. A real row
-  // (2026-12-14, an ACTIVE membership, so every value was null) carries
-  // exitType, finalDebt, leaveReasonId, leaveNote and updatedById, and
-  // GET /archives names the same pair leaveReasonId/leaveNote: those are read
-  // first (reasonId, comment, processedById). reason/processedBy stay as
-  // fallbacks for a response that sends a name directly. updatedById is the
-  // LAST editor of the row, not necessarily who removed the student.
+  // GET /student-groups' response is not expanded in Swagger, so it is modeled defensively (like
+  // archivesApi's ArchiveRecord). A row carries exitType, finalDebt, leaveReasonId, leaveNote and
+  // updatedById, and GET /archives names the same pair leaveReasonId/leaveNote: those are read
+  // first (reasonId, comment, processedById); reason/processedBy stay as fallbacks. updatedById is
+  // the LAST editor of the row, not necessarily who removed the student.
   reason: string | null;
   reasonId: string | null;
   comment: string | null;
@@ -401,13 +392,11 @@ export interface FreezeStudentGroupRequest {
   startDate: string;
   endDate?: string;
   reason?: string;
-  // The "Recalculate the balance" checkbox of the freeze dialog. Swagger names
-  // the multipart field `recalculate` (boolean): "true - no debt is calculated
-  // for the frozen days, false - debt is written for the frozen days too". It
-  // was sent as `recalculateBalance` until 2026-12-15, a name the backend does
-  // not read. Only `true` goes on the wire (multipart `false` is skipped, like
-  // every boolean on these endpoints), so what the backend does when the field
-  // is missing is its own default - not confirmed.
+  // The "Recalculate the balance" checkbox of the freeze dialog. Swagger names the multipart field
+  // `recalculate` (boolean): "true - no debt is calculated for the frozen days, false - debt is
+  // written for the frozen days too". Only `true` goes on the wire (multipart `false` is skipped,
+  // like every boolean on these endpoints), so what the backend does when the field is missing is
+  // its own default, not confirmed.
   recalculate?: boolean;
 }
 
@@ -488,12 +477,10 @@ export interface GroupSelectOption {
   name: string;
 }
 
-// GET /groups/excel query params — confirmed against Swagger: search, status,
-// page, limit, branchId, courseId, teacherId, daysType, startDate, endDate.
-// branchId is also sent centrally via the x-branch-id header (baseApi), but
-// Swagger documents it as its own explicit query param on this endpoint too
-// (same "UUID or 'all'" convention as teachersApi/groupsSelect), so it's
-// included here and sent explicitly, not just relied on via the header.
+// GET /groups/excel query params (Swagger): search, status, page, limit, branchId, courseId,
+// teacherId, daysType, startDate, endDate. branchId is also sent via the x-branch-id header, but
+// Swagger documents it as an explicit query param here too ("UUID or 'all'"), so it is sent
+// explicitly.
 export interface GroupsExcelQueryArgs {
   search?: string;
   status?: string;
@@ -509,12 +496,9 @@ export interface GroupsExcelQueryArgs {
   tagId?: string;
 }
 
-// GET /groups/by-course?courseId=... — Swagger: "Frontend query orqali
-// courseId yuboradi va ushbu kursga tegishli barcha guruhlar ro'yxatini
-// to'liq ma'lumotlari bilan qaytaradi." Only the fields the SingleCourse
-// groups tab renders; teacher info is collected from whichever of
-// teachers[]/teacher/teacherName the response carries (see
-// normalizeCourseGroup in groupsApi).
+// GET /groups/by-course?courseId=...: all groups of that course. Only the fields the SingleCourse
+// groups tab renders; teacher info is collected from whichever of teachers[]/teacher/teacherName
+// the response carries (see normalizeCourseGroup in groupsApi).
 export interface CourseGroup {
   id: string;
   name: string;

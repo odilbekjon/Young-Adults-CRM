@@ -1,8 +1,6 @@
-// Behaviour of a student row that opens a TeacherStudentHoverCard: the card opens
-// on mouse hover (after a short delay, so a pointer that only passes over the row
-// does not flash it, and with a grace period on leaving so the pointer can travel
-// into the card), on keyboard focus and on a tap, and closes on blur, Escape or a
-// press anywhere else.
+// Behaviour of a student row that opens a TeacherStudentHoverCard: the card opens on mouse hover
+// (after a short delay, with a grace period on leaving so the pointer can travel into it), on
+// keyboard focus and on a tap, and closes on blur, Escape or a press elsewhere.
 //
 //   const { open, triggerProps, cardProps, anchorRef } = useStudentCardTrigger<HTMLLIElement>();
 //   <ListItem {...triggerProps}>…</ListItem>

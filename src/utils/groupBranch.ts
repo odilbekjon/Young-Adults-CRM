@@ -1,12 +1,7 @@
-// Which branch a group lives in, and which courses and rooms may be put in it.
-//
-// A group has no branch of its own in the API: the backend files it under the
-// branch of its COURSE (the Groups list and SingleGroup read it the same way:
-// group.course.branchId). So picking a course of another branch silently moves
-// the group there - a group created while "YA IELTS Campus" is selected but with
-// a Grammar Campus course ended up in Grammar Campus and vanished from the
-// IELTS list. Courses (and rooms) therefore belong to a branch, and a group form
-// may only offer the ones of the branch the group is being created in.
+// Which branch a group lives in, and which courses and rooms may be put in it. A group has no
+// branch of its own in the API: the backend files it under its COURSE's branch
+// (group.course.branchId), so picking a course of another branch silently moves the group there. A
+// group form therefore offers only the courses and rooms of the branch the group is created in.
 
 // Anything that belongs to one branch: Course, Room, ... The id is read from
 // `branchId`, or from the nested `branch` object when only that is present.

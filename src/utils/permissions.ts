@@ -1,13 +1,9 @@
 import type { MeUser, PermissionAction, PermissionLabel } from "../app/api/authApi/types";
 
-// System-level roles (AUTH_ROLE_DOCS.md §Umumiy tushuncha). Business terms
-// like "CEO" or "Manager" from the product spec aren't (necessarily) backend
-// roles — CEO is treated as an alias of SUPERADMIN (same "sees everything"
-// behavior) in case the backend ever returns it verbatim, and Manager is an
-// ADMIN distinguished purely by their assigned RolePermission/sidebar labels,
-// not a separate system role. Any other unknown staff role string (e.g.
-// "MANAGER") is treated like a label-driven staff member: no implicit access
-// beyond what /auth/sidebar (or /auth/me's rolePermissions) grants.
+// System-level roles (AUTH_ROLE_DOCS.md). CEO is treated as an alias of SUPERADMIN in case the
+// backend returns it verbatim; a Manager is an ADMIN distinguished only by their
+// RolePermission/sidebar labels. Any other unknown staff role string is treated like a label-driven
+// staff member: no access beyond what /auth/sidebar (or /auth/me's rolePermissions) grants.
 export const SYSTEM_ROLES = {
   SUPERADMIN: "SUPERADMIN",
   CEO: "CEO",

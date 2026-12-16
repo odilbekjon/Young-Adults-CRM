@@ -74,15 +74,11 @@ const entityIdOf = (r: Row): string => {
   return nested ?? text(r.id) ?? text(r.userId) ?? "";
 };
 
-// GET /archives' response schema isn't published, but a real STUDENT row
-// (Swagger "Try it out", 2026-12-15) reads: id, name, phone, role, branch (a
-// name), balance, leaveReason (the Reason record's name), leaveReasonId,
-// leaveNote (the free text), reason (the SAME free text again), reasonId,
-// archivedBy, archivedAt, deletedBy, deletedByName, deletedById, deletedAt -
-// archivedBy and deletedByName were null there and only deletedById was set.
-// A row with those leave fields is read from them; any other shape goes through
-// the defensive field-name search below (same approach as groupsApi's
-// normalizeStudentGroupRecord).
+// GET /archives has no published response schema. A STUDENT row carries id, name, phone, role,
+// branch (a name), balance, leaveReason, leaveReasonId, leaveNote (reason repeats it), reasonId,
+// archivedBy, archivedAt, deletedBy, deletedByName, deletedById, deletedAt (only deletedById is
+// filled). A row with leave fields is read from them; any other shape goes through the field-name
+// search below.
 const normalizeArchiveRecord = (r: Row): ArchiveRecord => {
   const hasLeaveFields = "leaveNote" in r || "leaveReason" in r;
   const reasonRaw = hasLeaveFields

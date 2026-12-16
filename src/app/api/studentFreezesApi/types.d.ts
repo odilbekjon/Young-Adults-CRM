@@ -1,9 +1,7 @@
-// Swagger documents every /student-freezes endpoint's parameters and request
-// bodies precisely, but never expands the Responses section (each shows only
-// "200 / No links"), so the row shape is normalized defensively — the same
-// approach reportsApi/salariesApi already take in this project. Field names
-// come straight from the documented query/body params (studentId, groupId,
-// studentGroupId, startDate, endDate, reason, status).
+// Swagger documents every /student-freezes endpoint's parameters and request bodies but never
+// expands the Responses, so the row shape is normalized defensively (as reportsApi/salariesApi do);
+// field names come from the documented query/body params (studentId, groupId, studentGroupId,
+// startDate, endDate, reason, status).
 
 export type StudentFreezeStatus = "ACTIVE" | "EXPIRED" | "CANCELLED";
 

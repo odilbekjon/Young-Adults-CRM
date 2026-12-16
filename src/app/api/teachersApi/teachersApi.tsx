@@ -83,10 +83,9 @@ const appendTeacherFormData = (formData: FormData, data: Partial<CreateTeacherRe
     (Object.keys(rest) as (keyof typeof rest)[]).forEach((key) => {
         const value = rest[key];
         if (value === undefined || value === null || value === "") return;
-        // GET returns birthdate as a full ISO datetime ("2000-05-17T00:00:00
-        // .000Z") and the date picker only re-emits it when changed, so an
-        // untouched value used to be echoed back in that shape on edit —
-        // the backend expects plain YYYY-MM-DD.
+        // GET returns birthdate as a full ISO datetime and the date picker re-emits it only when
+        // changed, so an untouched value is normalized back to plain YYYY-MM-DD, which the backend
+        // expects.
         formData.append(key, key === "birthdate" ? String(value).slice(0, 10) : String(value));
     });
     if (photo) formData.append("photo", photo);

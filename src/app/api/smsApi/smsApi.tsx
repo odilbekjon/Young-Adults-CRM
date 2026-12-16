@@ -112,8 +112,8 @@ export const smsApi = baseApi.injectEndpoints({
                 url: `${PATHS.AUTO_SETTINGS}?branchId=${encodeURIComponent(branchId)}`,
                 method: "GET",
             }),
-            // Confirmed live: a bare array of {id, type, isActive, template,
-            // branchId, ...} rows (no {success,data} envelope).
+            // A bare array of {id, type, isActive, template, branchId, ...} rows (no {success,data}
+            // envelope).
             transformResponse: (response: unknown) => normalizeList<AutoSmsSetting>(response),
             providesTags: ["smsAutoSetting"],
         }),
@@ -130,7 +130,7 @@ export const smsApi = baseApi.injectEndpoints({
                 url: PATHS.TEMPLATES,
                 method: "GET",
             }),
-            // Confirmed live: a bare array (`[]` when there are none).
+            // A bare array (`[]` when there are none).
             transformResponse: (response: unknown) => normalizeList<SmsTemplate>(response),
             providesTags: ["smsTemplate"],
         }),
@@ -164,11 +164,8 @@ export const smsApi = baseApi.injectEndpoints({
             }),
             invalidatesTags: ["smsTemplate"],
         }),
-        // POST /sms/send/students — used by both the per-student "Send SMS"
-        // drawer (StudentProfile) and the per-group one (SmsDrawer,
-        // SingleGroup), neither of which called any backend before this (the
-        // group one just cleared its textarea and closed; the student one
-        // only console.logged the message).
+        // POST /sms/send/students: used by the profile's per-student "Send SMS" drawer and
+        // SingleGroup's per-group SmsDrawer.
         sendSmsToStudents: builder.mutation<SendSmsToStudentsResponse, SendSmsToStudentsRequest>({
             query: (data) => ({
                 url: PATHS.SEND_STUDENTS,

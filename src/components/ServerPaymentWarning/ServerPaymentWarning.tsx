@@ -1,11 +1,7 @@
-// A slim yellow notice at the top of every staff page, telling SUPERADMIN/CEO
-// accounts that the monthly server payment is close, so the system doesn't go
-// down because the term ran out unnoticed. The backend puts the reminder on GET
-// /auth/me (already loaded for every session, so this costs no request) and says
-// when to warn (`isWarning`: 5 days or fewer before the payment day) - see
-// utils/serverPayment.ts. It is not dismissible: once the warning period starts it
-// stays on every page until the backend stops sending `isWarning` (the payment
-// day has passed and the next one is not close yet).
+// A slim yellow notice at the top of every staff page telling SUPERADMIN/CEO accounts the monthly
+// server payment is close. The backend sends the reminder on GET /auth/me and says when to warn
+// (`isWarning`, see utils/serverPayment.ts). It is not dismissible: it stays until the backend
+// stops sending `isWarning`.
 import { useMemo } from "react";
 import { Box, Typography } from "@mui/material";
 import { MdWarningAmber } from "react-icons/md";

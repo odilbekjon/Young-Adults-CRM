@@ -11,16 +11,8 @@ import {
 import i18n from "../../../i18n";
 import { logout, setToken } from "../../store/authSlice";
 import { isSessionExpired } from "../../../utils/dailySession";
-// The project migrated off the old Render-hosted backend
-// (young-adults-dj7r.onrender.com) to this dedicated host (confirmed live,
-// 2026-09-24: nginx/Ubuntu, not Render — real login, /courses, /auth/me,
-// /auth/sidebar all verified working here). Everything is still namespaced
-// under /api/v1 (e.g. /api/v1/auth/login, /api/v1/courses).
-//
-// rawBaseQuery below retries transport-level failures (FETCH_ERROR/
-// TIMEOUT_ERROR) for up to ~70s — originally to survive Render's free-tier
-// cold starts, which don't apply to this host, but harmless to keep as a
-// general resilience margin against transient network errors.
+// The backend lives on this host under /api/v1. rawBaseQuery retries transport-level failures
+// (FETCH_ERROR/TIMEOUT_ERROR) for up to ~70s as a general margin against transient network errors.
 
 export const API_BASE_URL = "https://api.youngadults-crm.uz/api/v1";
 
@@ -70,24 +62,13 @@ const fetchQuery = fetchBaseQuery({
 });
 
 
-// At most MAX_IN_FLIGHT requests are on the wire at once; the rest wait their
-// turn. Pages mount a dozen-plus queries and bulk actions add many more — all
-// fired together they stall the browser and flood the backend (each one also
-// waits behind the others anyway). Writes jump the queue so a click is never
-// stuck behind a pile of background reads. A read that sends `priority: "high"`
-// (the standard fetch option) goes ahead of the other queued reads: it is for a
-// read the page is waiting on that only becomes known after earlier ones were
-// queued (the further pages of a list whose page count the first page reveals),
-// which would otherwise wait behind everything requested in the meantime. A
-// request cancelled while still queued is dropped without being sent.
+// At most MAX_IN_FLIGHT requests are on the wire at once; the rest queue. Writes jump the queue,
+// and a read sent with `priority: "high"` goes ahead of the other queued reads. A request cancelled
+// while queued is dropped unsent.
 //
-// On top of that the backend answers HTTP 429 ("Bir vaqtda bitta API ga 3 tadan
-// ortiq parallel so'rov yuborish taqiqlangan") to a 4th parallel request to ONE
-// endpoint, so the global cap alone is not enough: all 6 slots could go to the
-// same route (a bulk action firing 30 identical per-item writes). Writes
-// stay one below that limit: requests the browser aborted but the server is
-// still finishing, and other tabs, may be using the same budget. A 429 that
-// still slips through is retried below.
+// The backend also answers HTTP 429 to a 4th parallel request to ONE endpoint, so writes stay one
+// below that limit (aborted requests the server is still finishing, and other tabs, share the
+// budget). A 429 that still slips through is retried below.
 const MAX_IN_FLIGHT = 6;
 const MAX_READS_PER_ENDPOINT = 3;
 const MAX_WRITES_PER_ENDPOINT = 2;
@@ -345,14 +326,9 @@ export const baseApi = createApi({
   reducerPath: "baseApi",
   baseQuery: baseQueryWithReauth,
   endpoints: () => ({}),
-  // Moving between pages must not download again what was on screen a moment
-  // ago. Data stays cached for 5 minutes after its last user unmounts (RTK's
-  // default is 1 minute), and a page that mounts onto data older than 3 minutes
-  // shows it at once while it refreshes in the background; anything newer is
-  // used as it is. The user's own changes don't wait for that: a mutation
-  // invalidates the tags it affects. What other users change reaches the screen
-  // once the 3 minutes pass. Window focus never refetches (setupListeners is not
-  // set up).
+  // Data stays cached 5 minutes after its last user unmounts; a page that mounts onto data older
+  // than 3 minutes shows it at once and refreshes in the background. A mutation invalidates the
+  // tags it affects. Window focus never refetches (setupListeners is not set up).
   keepUnusedDataFor: 300,
   refetchOnMountOrArgChange: 180,
   tagTypes: ["user", "course", "branch", "room", "dashboard", "student", "group", "studentGroup", "studentGroupLive", "studentComment", "attendance", "teacher", "leadColumn", "leadForm", "lead", "leadSection", "leadSource", "payment", "smsAutoSetting", "smsTemplate", "smsHistory", "smsConfig", "archive", "holiday", "reason", "report", "salary", "generalSettings", "studentFreeze", "studentPortal", "staff", "teacherPortal", "tag", "studentDiscount"],

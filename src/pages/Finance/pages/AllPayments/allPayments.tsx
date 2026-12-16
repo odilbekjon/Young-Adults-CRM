@@ -127,10 +127,9 @@ export const AllPayments = () => {
   // current month, first day to last day.
   const initialFilters = rangeFilters(linkRange ?? currentMonthRange());
 
-  // The filters survive a refresh, but only within the day they were saved on:
-  // a tab left open over a month change must not come back on last month.
-  // (v3: the staff filter holds the creator's id/key now, not their name — a copy
-  // saved by an older version would filter by something that no longer exists.)
+  // The filters survive a refresh, but only within the day they were saved on, so a tab left open
+  // over a month change does not come back on last month. (v3: the staff filter holds the creator's
+  // id/key, not their name.)
   const today = todayLocalISO();
   const [savedDay, setSavedDay] = usePersistedState("allPayments:v3:day", today);
   useEffect(() => {
@@ -237,14 +236,13 @@ export const AllPayments = () => {
   const netProfit = periodMonths ? periodMonths.reduce((sum, m) => sum + m.netProfit, 0) : null;
   const netProfitLoading = netProfitApplies && !chartMonths && !netProfitError;
 
-  // "Details" under the net profit, always there once the payments are:
-  //  - where the net profit applies (whole months, no other filter), the same figure split
-  //    by payment method. What each method took in is already on this page; what went out
-  //    through it (expenses and withdrawals) is asked for only once the dropdown is opened.
-  //  - everywhere else (one day, a few days, a group, a teacher...) there is no net profit,
-  //    because expenses and salaries cannot be filtered - but the money RECEIVED can: the
-  //    filtered payments split by method (cash, Click, bank transfer...), adding up to the
-  //    revenue card. Nothing extra is asked for.
+  // "Details" under the net profit, once the payments are there:
+  //  - where net profit applies (whole months, no other filter): the same figure split by payment
+  //    method; what went out through each method (expenses and withdrawals) is asked for only when
+  //    the dropdown opens;
+  //  - elsewhere (one day, a group, a teacher...) there is no net profit, since expenses and
+  //    salaries cannot be filtered, but the filtered payments are split by method and add up to the
+  //    revenue card.
   const [detailsOpen, setDetailsOpen] = useState(false);
   const netDetails = netProfit !== null;
   const {

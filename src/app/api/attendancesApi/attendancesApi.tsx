@@ -33,15 +33,9 @@ const asId = (raw: unknown): string => {
   return raw === undefined || raw === null ? "" : String(raw);
 };
 
-// Confirmed live (2026-09): GET /attendances/group/{id} returns
-// { dates: string[], table: [{ studentId, studentName, photo, freezeRanges:
-// [{ id, startDate, endDate, reason, status }], attendances:
-// [{ date, status, reason, attendance }] }] } — the `table` field wasn't in
-// any of the previously-guessed candidates below, so every response parsed
-// to an empty list and a freshly-saved mark would vanish from the grid on
-// reload even though it was genuinely persisted server-side (confirmed via
-// a direct GET right after save). The other candidates are kept as a
-// fallback in case the shape varies by endpoint version.
+// GET /attendances/group/{id} returns { dates: string[], table: [{ studentId, studentName, photo,
+// freezeRanges: [{ id, startDate, endDate, reason, status }], attendances: [{ date, status, reason,
+// attendance }] }] }. The other candidate keys below are a fallback in case the shape varies.
 const tableRows = (raw: unknown): unknown[] => {
   const container = (raw ?? {}) as Record<string, unknown>;
   return Array.isArray(raw)
@@ -366,19 +360,11 @@ export const attendancesApi = baseApi.injectEndpoints({
       providesTags: ["attendance"],
     }),
     saveAttendance: builder.mutation<SaveAttendanceResponse, SaveAttendanceRequest>({
-      // Swagger labels this endpoint's body as multipart/form-data, but that
-      // was confirmed wrong against the real backend: sending `records` as a
-      // multipart field (JSON-stringified) 400'd, because a multipart parser
-      // (multer/busboy) hands the array-typed DTO field a raw string instead
-      // of parsing it back into an array, which fails validation. This
-      // endpoint has no file to upload (unlike students/leads/rooms, which
-      // genuinely use multipart for photo fields), so the Swagger label here
-      // looks like a documentation artifact — plain JSON is what the backend
-      // actually accepts.
+      // Sent as JSON although Swagger says multipart: a multipart `records` array arrives as a raw
+      // string and fails validation, and there is no file to upload.
       //
-      // A mark for a day that has not come yet is refused here, before any
-      // request is made — for every role, the CEO included. The grid already
-      // locks those days; this keeps any other caller from sending one.
+      // A mark for a day that has not come yet is refused here for every role, the CEO included
+      // (the grid already locks those days).
       queryFn: async (body, _api, _extra, fetchWithBQ) => {
         const future = findFutureAttendanceDate(body.records.map((record) => record.date));
         if (future) {

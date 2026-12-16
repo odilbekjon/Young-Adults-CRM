@@ -3,15 +3,9 @@ import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { RootState } from "../app/store";
 
-// Detail pages render data scoped to one specific record that itself lives
-// in a single branch (a group, a student, a teacher, a course). Their own
-// queries only ever fetch once for the id in the URL, so switching the
-// active branch from the Header while sitting on one of these leaves the
-// old branch's data on screen — the page has no reason to refetch anything
-// since its id-keyed query args never changed. Redirecting to the
-// corresponding list page forces a real refetch scoped to the new branch,
-// the same fix Groups.tsx/Students.tsx already get for free since their own
-// queries key off the branch directly.
+// Detail pages (a group, student, teacher, course) query once for the id in the URL, so switching
+// the branch in the Header would leave the old branch's data on screen. Redirecting to the list
+// page forces a refetch scoped to the new branch.
 const BRANCH_DETAIL_REDIRECTS: { pattern: RegExp; fallback: string }[] = [
   { pattern: /^\/groups\/[^/]+$/, fallback: "/groups" },
   { pattern: /^\/students\/[^/]+$/, fallback: "/students" },

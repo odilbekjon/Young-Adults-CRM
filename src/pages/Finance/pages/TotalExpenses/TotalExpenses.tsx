@@ -147,9 +147,8 @@ export const TotalExpenses = () => {
 
   const goToPage = (page: number) => setApplied((prev) => ({ ...prev, page }));
 
-  // ── New expense form (real: POST /finance/expenses) ─────────────────────
-  // branchId defaults to whichever branch is active in the header — still
-  // editable, just no longer defaulting to blank.
+  // New expense form (POST /finance/expenses). branchId defaults to the branch active in the
+  // header; still editable.
   const [form, setForm] = useState({
     title: "", date: todayISO(), categoryId: "", branchId: headerBranchId ?? "", amount: "", paymentMethodId: "",
   });

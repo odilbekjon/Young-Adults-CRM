@@ -6,15 +6,10 @@ import { baseApi } from "../baseApi";
 
 export const authApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
-        // POST /auth/login - multipart/form-data {identifier, password}. The
-        // identifier is sent in the form the accounts are saved in (a phone as
-        // +998 and 9 digits, however it was typed - see loginIdentifierCandidates)
-        // and, only when the backend says those credentials are not right (401, or
-        // 404 for an unknown account), tried once more in each equivalent spelling
-        // (bare 9 digits, as typed; an email lower-cased) before the failure is
-        // reported: an account saved before the forms normalized the phone may be
-        // stored in any of them. A failed login changes nothing on the server, so
-        // trying again is safe. The password is sent exactly as typed.
+        // POST /auth/login - multipart {identifier, password}. A phone is sent as +998 and 9
+        // digits; only when the backend answers 401/404 is it tried once more in each equivalent
+        // spelling (see loginIdentifierCandidates), since an older account may be stored in any of
+        // them. A failed login changes nothing, so retrying is safe. The password is sent as typed.
         login: builder.mutation<LoginResponse, LoginRequest>({
             async queryFn({ identifier, password }, _api, _extraOptions, fetchWithBQ) {
                 const candidates = loginIdentifierCandidates(identifier);

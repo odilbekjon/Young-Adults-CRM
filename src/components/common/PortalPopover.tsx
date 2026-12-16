@@ -1,14 +1,6 @@
-// Shared floating-panel primitive for small inline pickers (date/time
-// pickers, filter popovers) that render a popup anchored to a trigger
-// element. Fixes the bug class where DatePickerField/TimeSelectField/
-// Groups.tsx's DateFilter each rendered their popup as a plain
-// `position: absolute` child at the call site — invisible or clipped the
-// moment that call site sat inside a MUI Dialog/Drawer, since both
-// `.MuiDialog-paper` and `.MuiDialogContent-root` default to
-// `overflow-y: auto` with a height cap. Rendering through a portal to
-// document.body with `position: fixed` computed from the trigger's own
-// getBoundingClientRect() escapes any ancestor's overflow/clipping and
-// keeps working regardless of which dialog/drawer it's opened inside.
+// Shared floating panel for small inline pickers (date/time pickers, filter popovers). It renders
+// through a portal to document.body with `position: fixed` computed from the trigger's
+// getBoundingClientRect(), so it is not clipped by the overflow of a MUI Dialog/Drawer it opens in.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 

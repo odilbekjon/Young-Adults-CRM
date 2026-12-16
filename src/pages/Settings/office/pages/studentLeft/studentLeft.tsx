@@ -235,16 +235,11 @@ export const StudentLeft = () => {
     setPage(1);
   }, [selectedBranchId]);
 
-  // GET /student-groups — branchId/search/groupId are supported server-side
-  // (same query the SingleGroup page uses for its own roster); course/
-  // teacher/date-range aren't documented params on this endpoint, so those
-  // are applied client-side below, same as Groups.tsx already does for its
-  // own branch-name filter on top of a server page. Real page/limit are sent
-  // (rather than a fixed large limit sliced client-side) so rows beyond a
-  // single page are actually reachable — this does mean a given page can mix
-  // in non-"left" memberships that the LEFT_STATUSES filter below then
-  // excludes, so a page can render fewer than PAGE_SIZE rows; there's no
-  // documented way to filter by multiple statuses server-side to avoid that.
+  // GET /student-groups supports branchId/search/groupId server-side; course, teacher and date
+  // range are not documented params, so they are applied client-side below. Real page/limit are
+  // sent so rows beyond one page are reachable; a page may therefore hold memberships the
+  // LEFT_STATUSES filter below drops, so it can render fewer than PAGE_SIZE rows (there is no way
+  // to filter several statuses server-side).
   const {
     data: studentGroupsData,
     isLoading,

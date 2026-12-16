@@ -1,13 +1,8 @@
-// Text handling for money fields typed by staff (the payment modals): the digits
-// are shown grouped by thousands with a plain space ("300 000") while the value
-// the form keeps - and sends to the API - stays the bare digit string ("300000").
+// Text handling for money fields typed by staff: digits are shown grouped by thousands ("300 000")
+// while the value the form keeps and sends stays the bare digit string ("300000").
 //
-// Whole sums only. Money in this app is UZS: every amount on screen is formatted
-// without fractions (toLocaleString("ru-RU") / maximumFractionDigits 0, the All
-// payments "Sum" filter is digits-only) and no amount input ever had a `step`,
-// so a fraction was never a valid entry. "," and "." can also mean "thousands"
-// or "decimal" depending on who typed them, so a typed separator is simply
-// ignored instead of being guessed at.
+// Whole sums only: money is UZS and shown without fractions. "," and "." can mean thousands or
+// decimal depending on who typed them, so a typed separator is ignored instead of guessed.
 
 // 12 digits = 999 999 999 999 sum: far beyond any real payment, and well inside
 // what Number() keeps exact (15 digits) and what a decimal column takes.

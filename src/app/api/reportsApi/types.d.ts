@@ -1,16 +1,11 @@
-// Swagger documents every /reports endpoint's *parameters* but never expands
-// the Responses section (each one only shows "200 / No links"), so the row
-// shapes below are normalized defensively — the same approach archivesApi and
-// groupsApi (normalizeHistory/normalizeComments) already take in this project.
-// The one place Swagger does pin down field names is the attendance report's
-// `orderBy` enum (studentName, status, groupName, attendance), so those are
-// used as the primary keys when reading attendance rows.
+// Swagger documents every /reports endpoint's parameters but never expands the Responses, so the
+// row shapes below are normalized defensively (as archivesApi and groupsApi do). The attendance
+// report's `orderBy` enum (studentName, status, groupName, attendance) pins down the field names
+// read first.
 //
-// `x-lang` and `x-branch-id` are sent centrally by baseApi's prepareHeaders.
-// `branchId` still appears in the request types below because these reports
-// expose a branch *filter* of their own (the report can be scoped to a branch
-// independently of the globally selected one), which is a distinct purpose
-// from the header.
+// `x-lang` and `x-branch-id` are sent by baseApi. `branchId` still appears in the request types
+// because these reports have a branch filter of their own, independent of the globally selected
+// branch.
 
 // ── Attendance ───────────────────────────────────────────────────────────────
 export type AttendanceReportOrderBy = "studentName" | "status" | "groupName" | "attendance";

@@ -28,12 +28,9 @@ export interface Course {
   createdAt: string;
   updatedAt: string;
   branch: CourseBranch;
-  // Confirmed against Swagger's CreateCourseDto/UpdateCourseDto (POST/PATCH
-  // /courses) — writable there, and read back here the same way every other
-  // resource in this app mirrors its own write fields on read (course list/
-  // detail response envelope isn't independently documented beyond a bare
-  // 200, so these are optional/nullable like the rest of Course's undocumented
-  // fields already are).
+  // Writable per Swagger's CreateCourseDto/UpdateCourseDto (POST/PATCH /courses) and read back the
+  // same way. The response envelope is not documented beyond a 200, so these are optional/nullable
+  // like Course's other undocumented fields.
   code?: string | null;
   months?: number | null;
   lessonDuration?: number | null;

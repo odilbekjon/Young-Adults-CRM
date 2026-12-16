@@ -18,12 +18,9 @@ export interface ArchivesRequest {
   endDate?: string;
 }
 
-// The raw row of a STUDENT (seen via "Try it out", 2026-12-15) is documented
-// on archivesApi's normalizeArchiveRecord: leaveReason / leaveNote /
-// deletedById rather than reason / comment / archivedBy. This is the
-// normalized shape the Archive page consumes: normalizeArchiveRecord maps
-// whichever field names the backend really sends onto it. Rows of teachers
-// and staff were not seen.
+// The shape the Archive page consumes: normalizeArchiveRecord maps whichever field names the
+// backend sends onto it (a STUDENT row sends leaveReason / leaveNote / deletedById rather than
+// reason / comment / archivedBy). Rows of teachers and staff were not seen.
 export interface ArchiveBranchRef {
   id: string;
   name: string;

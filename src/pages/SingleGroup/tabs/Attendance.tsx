@@ -46,14 +46,11 @@ import { isFrozenOn, rollCallDay } from "../../../utils/freezeRanges";
 import { StudentStatusDot, GROUP_STATUS_STYLE } from "../StudentStatusDot";
 import type { StudentGroupStatus } from "../../../app/api/groupsApi/types";
 
-// `archived`/`balance` only come from the admin page's roster (they drive the
-// status dot and the struck-through name); the teacher view leaves them out and
-// passes `debtor` instead (whether the student owes — never the amount).
-// `groupStatus` (the student's status in this group) tints the name of a trial
-// lesson exactly like the roster next to it does, and a FROZEN member is left
-// out of the grid altogether (see `rollCall`).
-// `attendanceFrom` (YYYY-MM-DD, see attendanceStartDay) is the first day the
-// student was in this group: the days before it cannot be marked for them.
+// `archived`/`balance` come only from the admin page's roster (status dot and struck-through name);
+// the teacher view passes `debtor` instead (whether the student owes, never the amount).
+// `groupStatus` tints a trial lesson's name like the roster does, and a FROZEN member is left out
+// of the grid (see `rollCall`). `attendanceFrom` (YYYY-MM-DD, see attendanceStartDay) is the first
+// day the student was in this group; earlier days cannot be marked.
 type AttendanceStudent = Student & {
   realId: string; archived?: boolean; balance?: number; debtor?: boolean; groupStatus?: StudentGroupStatus;
   attendanceFrom?: string;
@@ -535,9 +532,8 @@ export const Attendance = memo(function Attendance({ groupId, students, restrict
   const isDayEditable = useCallback((day: number) => {
     if (isAfterDay(dateFor(day), todayIso)) return false;
     if (!restrictToToday) return true;
-    // TEACHER: nothing is markable while the month failed to load — whether
-    // today is a lesson day can't be verified. Staff keep the old behavior
-    // (all-days fallback grid, the server stays the judge).
+    // TEACHER: nothing is markable while the month failed to load, since whether today is a lesson
+    // day cannot be verified. Staff get the all-days fallback grid and the server stays the judge.
     if (loadFailed) return false;
     if (!isCurrentMonth || day !== today) return false;
     return lessonDates.length === 0 || lessonDates.some((d) => d.slice(0, 10) === todayIso);
@@ -633,19 +629,15 @@ export const Attendance = memo(function Attendance({ groupId, students, restrict
     })),
     [days, isCurrentMonth, today, year, month, nowYear, nowMonth, isDayEditable, dateFor, todayIso],
   );
-  // Who the roll call lists. A frozen member is on a pause - no lessons are
-  // held for them and none can be marked - so they are not in the grid (the
-  // roster beside it still lists them, where they are unfrozen). This is the one
-  // place the filter lives: the staff page and the teacher page both render this
-  // grid.
+  // Who the roll call lists. A frozen member has no lessons held and none can be marked, so they
+  // are not in the grid (the roster beside it still lists them). The one place the filter lives:
+  // the staff and teacher pages render this grid.
   //
-  // "Frozen" is judged on one day of the month on screen (rollCallDay: today for
-  // the current month): by the freezes the attendance answer lists for the
-  // student, which also know the past - a student frozen only since this month
-  // still shows in last month's grid, and one whose freeze has ended (EXPIRED) is
-  // back in. For the current and later months the roster's own FROZEN status
-  // counts as well, and where the answer lists no freezes for a student it is all
-  // there is.
+  // "Frozen" is judged on one day of the month on screen (rollCallDay: today for the current month)
+  // by the freezes the attendance answer lists for the student, which also know the past: a student
+  // frozen only since this month still shows in last month's grid, and one whose freeze ended
+  // (EXPIRED) is back in. For the current and later months the roster's FROZEN status counts as
+  // well, and where the answer lists no freezes it is all there is.
   const rollCall = useMemo(() => {
     const day = rollCallDay(`${monthStr}-01`, `${monthStr}-${pad2(totalDays)}`, todayIso);
     return students.filter((s) => {

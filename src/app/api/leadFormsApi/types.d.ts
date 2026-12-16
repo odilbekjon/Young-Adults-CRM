@@ -1,8 +1,7 @@
-// Contract taken from the user's Swagger screenshots (2026-10): the dynamic
-// "Lead Forms" module — GET/POST /lead-forms, GET /lead-forms/{id}, /select,
-// PATCH /{id}, PATCH /{id}/toggle-status, DELETE /{id} and the
-// /lead-forms/{formId}/fields[/{fieldId}|/reorder] sub-resource. Request bodies
-// are application/json.
+// The dynamic "Lead Forms" module: GET/POST /lead-forms, GET /lead-forms/{id}, /select, PATCH
+// /{id}, PATCH /{id}/toggle-status, DELETE /{id} and the
+// /lead-forms/{formId}/fields[/{fieldId}|/reorder] sub-resource. Request bodies are
+// application/json.
 
 // Swagger: "Form turi (PUBLIC_LEAD yoki INTERNAL_SURVEY)". The editor's
 // "Lead form" tab is PUBLIC_LEAD, the "Simple form" tab INTERNAL_SURVEY.

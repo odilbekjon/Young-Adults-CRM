@@ -1,22 +1,15 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 
-// A TEACHER-role session gets a small, self-contained slice of the CRM
-// (product direction, see the teacher sidebar in Sidebar.tsx): a Dashboard
-// (their own schedule — Router.tsx's DashboardRoute swaps in the teacher
-// variant), their own groups (`/groups`, `/groups/:id`), their Salary, and the
-// shared profile/notifications pages. Everything else
-// under ProtectedRoute (Students, Finance, Settings, Reports, other staff's
-// data, etc.) is admin/CEO territory. This is a path allowlist rather than
-// per-route guards sprinkled across Router.tsx, so a route can't be added
-// later and accidentally skip the check. `/groups/:id` itself is further
-// restricted (own groups only, Attendance-only tabs, no student-profile
-// links) inside the teacher group pages directly, since that needs the
-// group/membership data those pages already fetch — a route guard alone
-// can't know which groups belong to this teacher.
+// A TEACHER session gets a small slice of the CRM: a Dashboard (their own schedule), their own
+// groups (`/groups`, `/groups/:id`), their Salary and the shared profile/notifications pages.
+// Everything else under ProtectedRoute is admin/CEO territory. This is a path allowlist rather than
+// per-route guards, so a new route cannot skip the check. `/groups/:id` is further restricted (own
+// groups only, Attendance-only tabs, no profile links) inside the teacher group pages, which have
+// the data to know which groups are theirs.
 //
-// Exact-match paths (no nested routes allowed): notably `/profile/:id`
-// (another staff member's profile) stays out of reach.
+// Exact-match paths (no nested routes): `/profile/:id` (another staff member's profile) stays out
+// of reach.
 const TEACHER_EXACT_PATHS = ["/dashboard", "/salary", "/profile", "/notifications"];
 // Prefix paths (the path itself or anything nested beneath it).
 const TEACHER_PREFIX_PATHS = ["/groups"];

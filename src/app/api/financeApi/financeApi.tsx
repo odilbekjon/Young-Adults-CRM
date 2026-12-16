@@ -53,12 +53,9 @@ import {
     FinanceDeleteResponse,
 } from "./types";
 
-// Payment statuses confirmed to exist by DELETE /finance/payments/{id}'s own
-// doc comment (soft-delete sets REFUNDED) — the other values are the plain-
-// English/likely equivalents a payment could carry once it's no longer a
-// valid completed transaction. Anything else (including no status at all,
-// the overwhelmingly common case on this backend) is treated as a normal
-// completed payment rather than guessed at.
+// Payment statuses that no longer count as received money: REFUNDED (set by DELETE
+// /finance/payments/{id}) plus the likely equivalents. Anything else, including no status at all
+// (the common case), is a normal completed payment.
 const NON_COMPLETED_PAYMENT_STATUSES = new Set(["REFUNDED", "CANCELLED", "CANCELED", "FAILED", "VOID", "DECLINED", "PENDING"]);
 
 // Whether a payment's own `status` still represents money actually received
@@ -109,13 +106,10 @@ const appendPaymentFormData = (formData: FormData, data: Partial<CreatePaymentRe
     if (receiptUrl) formData.append("receiptUrl", receiptUrl);
 };
 
-// `isDefault` is never sent — confirmed live that this backend's validator
-// on both create and update rejects it outright ("isDefault must be a
-// boolean value") for ANY value, true or false, because multipart/form-data
-// can only carry it as a string. Omitting it entirely is the only request
-// that succeeds, and the backend then defaults it to false, so the "Set as
-// default" checkbox can't actually persist true until the backend accepts a
-// string/boolean-coerced value here.
+// `isDefault` is never sent: this backend's validator rejects it for any value on create and update
+// ("isDefault must be a boolean value"), because multipart can only carry a string. Omitting it
+// succeeds and the backend defaults it to false, so "Set as default" cannot persist true until the
+// backend accepts a coerced value.
 const appendPaymentMethodFormData = (formData: FormData, data: CreatePaymentMethodRequest) => {
     formData.append("name", data.name);
     if (data.code !== undefined && data.code !== null) formData.append("code", data.code);
@@ -174,17 +168,9 @@ const asId = (raw: unknown): string => {
     return raw === undefined || raw === null ? "" : String(raw);
 };
 
-// Confirmed live (2026-09): money fields on this backend (payment.amount,
-// course.price, ...) aren't always plain numbers — some come back as a
-// serialized decimal object ({s: sign, e: exponent, d: [digits]}, matching
-// decimal.js's internal shape), which `Number(...)` on its own turns into
-// NaN and silently coerces to 0. GroupCourse.price already established
-// `.d[0]` as the actual amount for this exact shape (see groupsApi's
-// GroupCoursePrice) — every payment/expense/withdrawal row in "All
-// payments" showed "0 UZS" before this because of it.
-// Goes through decimalToNumber so the sign (`s`) and multi-word digit arrays
-// (amounts >= 10 000 000, fractions) are honored — reading only `d[0]` turned
-// a -300 000 balance into +300 000 and 12 000 000 into 1.
+// Money fields are sometimes a serialized decimal object ({s: sign, e: exponent, d: [digits]}),
+// which Number(...) turns into NaN. decimalToNumber honors the sign and multi-word digit arrays
+// (amounts >= 10 000 000, fractions).
 const asMoney = (raw: unknown): number => decimalToNumber(raw) ?? 0;
 
 // Backend's exact row shape isn't documented beyond the endpoint
@@ -195,11 +181,8 @@ const normalizeDebtorRow = (raw: unknown, index: number): DebtorRow => {
     const obj = (raw ?? {}) as Record<string, unknown>;
     const student = (obj.student ?? {}) as Record<string, unknown>;
     const group = (obj.group ?? {}) as Record<string, unknown>;
-    // Confirmed live (2026-09): GET /finance/debtors actually returns a
-    // plural `groups: [{id, name, courseName, status}]` array (a debtor can
-    // be enrolled in more than one), not the singular group/groupName this
-    // was originally guessed as — so groupId/groupName always came back
-    // empty and every row showed "—" regardless of real enrollment.
+    // GET /finance/debtors returns a plural `groups: [{id, name, courseName, status}]` array (a
+    // debtor can be enrolled in several groups), not a singular group/groupName.
     const groupsArray = Array.isArray(obj.groups) ? (obj.groups as Record<string, unknown>[]) : [];
 
     const groupId = asId(obj.groupId ?? group.id ?? groupsArray[0]?.id ?? (typeof obj.group === "string" ? obj.group : undefined)) || null;
@@ -366,8 +349,7 @@ const readPaymentTeachers = (obj: Record<string, unknown>, group: Record<string,
     return result;
 };
 
-// GET /finance/payments (registry) row shape confirmed live (2026-09):
-// nested student/group/branch/paymentMethod/createdBy objects.
+// GET /finance/payments row: nested student/group/branch/paymentMethod/createdBy objects.
 const normalizePaymentRow = (raw: unknown, index: number): PaymentRow => {
     const obj = (raw ?? {}) as Record<string, unknown>;
     const student = (obj.student ?? {}) as Record<string, unknown>;
@@ -434,8 +416,8 @@ const normalizePaymentDetail = (raw: unknown): PaymentDetail => {
     };
 };
 
-// GET /finance/payments/{id}/receipt row shape confirmed live (2026-09) —
-// see PaymentReceipt's doc comment for how it differs from PaymentDetail.
+// GET /finance/payments/{id}/receipt row; see PaymentReceipt's doc comment for how it differs from
+// PaymentDetail.
 const normalizePaymentReceipt = (raw: unknown): PaymentReceipt => {
     const obj = (raw ?? {}) as Record<string, unknown>;
     const student = (obj.student ?? {}) as Record<string, unknown>;
@@ -484,9 +466,8 @@ const normalizePaymentReceipt = (raw: unknown): PaymentReceipt => {
     };
 };
 
-// GET /finance/withdrawals row shape confirmed live (2026-09): recipientName
-// + reason (not comment/notes/description), nested paymentMethod/branch/
-// createdBy objects.
+// GET /finance/withdrawals row: recipientName + reason (not comment/notes/description) and nested
+// paymentMethod/branch/createdBy objects.
 const normalizeWithdrawalRow = (raw: unknown, index: number): WithdrawalRow => {
     const obj = (raw ?? {}) as Record<string, unknown>;
     const method = (obj.paymentMethod ?? {}) as Record<string, unknown>;
@@ -609,11 +590,9 @@ export const financeApi = baseApi.injectEndpoints({
                 method: "GET",
             }),
             transformResponse: (response: { success: boolean; data: unknown; meta?: unknown }) => ({
-                // Envelope confirmed live (2026-09): a flat `data` array with
-                // pagination in a sibling `meta`, same as every other list
-                // endpoint here — an empty result for a given branchId/date
-                // range means the backend genuinely found no debtors
-                // matching those filters, not a parsing issue.
+                // Envelope: a flat `data` array with pagination in a sibling `meta`, like every
+                // other list endpoint here. An empty result for a branchId/date range means the
+                // backend found no debtors for those filters.
                 rows: normalizeDebtorRows(response?.data),
                 meta: normalizeListMeta(response?.meta),
             }),
@@ -758,9 +737,7 @@ export const financeApi = baseApi.injectEndpoints({
                 normalizeList<ExpenseCategory>(response),
             providesTags: ["payment"],
         }),
-        // Swagger labels this endpoint's body as multipart/form-data (same as
-        // createExpense/createPaymentMethod) — previously sent as a plain
-        // JSON object, which doesn't match the documented content-type.
+        // multipart/form-data per Swagger (same as createExpense/createPaymentMethod).
         createExpenseCategory: builder.mutation<ExpenseCategory, CreateExpenseCategoryRequest>({
             query: (data) => ({
                 url: PATHS.EXPENSE_CATEGORIES,
@@ -1053,9 +1030,7 @@ export const financeApi = baseApi.injectEndpoints({
                 responseHandler: (response) => response.blob(),
             }),
         }),
-        // Swagger labels this endpoint's body as multipart/form-data (same as
-        // createExpense/createPaymentMethod) — previously sent as a plain
-        // JSON object, which doesn't match the documented content-type.
+        // multipart/form-data per Swagger (same as createExpense/createPaymentMethod).
         createWithdrawal: builder.mutation<CreateWithdrawalResponse, CreateWithdrawalRequest>({
             query: (data) => ({
                 url: PATHS.WITHDRAWALS,

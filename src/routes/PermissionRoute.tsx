@@ -4,15 +4,10 @@ import { useAuth } from "../hooks/useAuth";
 import { AccessDenied } from "../pages/AccessDenied";
 import type { PermissionLabel } from "../app/api/authApi/types";
 
-// Gates a group of nested routes behind /auth/sidebar's `labels`
-// (AUTH_ROLE_DOCS.md §3/§⚡ Dynamic Roles) — see useAuth for exactly how
-// "full access" is decided (SUPERADMIN/CEO, allAccess:true, or an ADMIN whose
-// label list came back empty) and how /auth/me's rolePermissions back up an
-// empty /auth/sidebar. Sits inside ProtectedRoute, so
-// the user is already known to be authenticated and non-STUDENT by the time
-// this renders. Accepts one label or several: several means "any one of
-// these grants entry" (e.g. the Finance route accepts FINANCE, PAYMENTS,
-// EXPENSES or SALARIES, since a Manager might hold only PAYMENTS).
+// Gates nested routes behind /auth/sidebar's `labels`; see useAuth for how "full access" is
+// decided. Sits inside ProtectedRoute, so the user is already authenticated and not a STUDENT.
+// Accepts one label or several; several means any one grants entry (e.g. Finance accepts FINANCE,
+// PAYMENTS, EXPENSES or SALARIES, since a Manager may hold only PAYMENTS).
 interface PermissionRouteProps {
   label: PermissionLabel | PermissionLabel[];
 }

@@ -25,19 +25,6 @@ export const WhatsNew = () => {
   const [editContent, setEditContent] = useState("");
   const [isEditing, setIsEditing] = useState(false);
 
-  // Add new blog
-//   const handleAdd = () => {
-//     const newBlog: Blog = {
-//       id: Date.now(),
-//       title: "New blog post",
-//       content: "",
-//     };
-//     setBlogs((prev) => [...prev, newBlog]);
-//     setSelected(newBlog);
-//     setEditTitle(newBlog.title);
-//     setEditContent(newBlog.content);
-//     setIsEditing(true);
-//   };
 
   // Select blog
   const handleSelect = (blog: Blog) => {

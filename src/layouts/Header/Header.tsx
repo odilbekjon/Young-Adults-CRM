@@ -80,15 +80,10 @@ export const BranchDropdown = ({ branch, setBranch }: { branch: BranchId; setBra
   const { data: branchesData, isLoading: branchesLoading } = useAllBranchesQuery(undefined, { refetchOnMountOrArgChange: false });
   const { isCeo, user, branchIds, isMeError } = useAuth();
 
-  // Only SUPERADMIN / a CEO-position account sees every branch / the "All branches" shortcut —
-  // everyone else (staff and teachers alike) is scoped to the branches their own
-  // account was assigned (AUTH_ROLE_DOCS.md's branchIds), so they can't select
-  // their way into a branch's data they don't otherwise have access to. Those
-  // branches come with their names from GET /auth/me; GET /branches is only the
-  // fallback, since not every role may read it - and for an account whose branches
-  // neither can name, the bare branchIds still give it a branch to work in.
-  // (the rule itself lives in useAccessibleBranches, which the forms that ask
-  // "which branch?" share)
+  // Only SUPERADMIN / a CEO-position account sees every branch and the "All branches" shortcut;
+  // everyone else is scoped to their own account's branches, named by GET /auth/me (GET /branches
+  // is the fallback; bare branchIds if neither names them). The rule itself lives in
+  // useAccessibleBranches.
   const ownBranches = activeOwnBranches(user?.branches);
   const scopedBranches = pickAccessibleBranches({
     isCeo,

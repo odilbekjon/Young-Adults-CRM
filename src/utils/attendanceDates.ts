@@ -2,14 +2,10 @@ import { toLocalISODate } from "./localDate";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// Attendance can be marked for today and the past, never for a day that has not
-// come yet — whoever is asking, the CEO included. Days are compared as plain
-// zero-padded YYYY-MM-DD strings, which sort the same way as the calendar: no
-// timestamps, no toISOString() (UTC), so 00:30 on the 1st in UTC+5 is already the
-// 1st, and month, year and leap-day boundaries need no special case.
-//
-// `date` that is not a readable calendar day cannot be shown to be in the past,
-// so it counts as "after" (locked) rather than slipping through.
+// Attendance can be marked for today and the past, never for a day that has not come, whoever is
+// asking (the CEO included). Days are compared as zero-padded YYYY-MM-DD strings (no timestamps, no
+// toISOString()), so UTC+5 midnight and month, year and leap-day boundaries need no special case. A
+// `date` that is not a readable calendar day counts as "after" (locked).
 export const isAfterDay = (date: string, day: string): boolean => {
   const d = date.slice(0, 10);
   if (!ISO_DAY.test(d) || !ISO_DAY.test(day)) return true;

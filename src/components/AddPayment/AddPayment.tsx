@@ -23,11 +23,9 @@ import { moneyToDigits } from "../../utils/moneyInput";
 
 const todayISO = todayLocalISO;
 
-// Set to edit an existing payment instead of creating a new one — the
-// student is fixed (a payment doesn't move between students), everything
-// else prefills from the real record and PATCH /finance/payments/{id}
-// (confirmed live — see UpdatePaymentRequest's doc comment) is used instead
-// of POST on submit.
+// Set to edit an existing payment instead of creating one: the student is fixed, everything else
+// prefills from the record and PATCH /finance/payments/{id} is used instead of POST (see
+// UpdatePaymentRequest).
 export interface EditPaymentTarget {
   id: string;
   amount: number;
@@ -127,9 +125,8 @@ export const AddPayment = ({ open, onClose, initialStudentId, initialStudentName
     setPickedStudent({ id: initialStudentId, name: initialStudentName ?? "" });
   }, [open, isEditing, lockedStudentId, initialStudentId, initialStudentName]);
 
-  // The student's live group memberships. GET /students/{id}/groups' own `id`
-  // is the group's id (confirmed live, see StudentProfile), which is exactly
-  // what a payment's `groupId` wants.
+  // The student's live group memberships. GET /students/{id}/groups' own `id` is the group's id,
+  // which is what a payment's `groupId` wants.
   const { currentData: memberships, isFetching: isGroupsLoading, isError: isGroupsError } =
     useStudentGroupMembershipsQuery(studentId, { skip: !open || !studentId });
   const groupOptions = useMemo<PaymentGroupOption[]>(() => {

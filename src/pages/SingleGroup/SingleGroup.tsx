@@ -98,20 +98,15 @@ const TAB_KEYS = [
   "discountPrices", "exams", "history", "comments",
 ];
 
-// GroupDetail.students carries no balance, so that starts out as a neutral
-// default here, and a member's status in this group is corrected afterwards by
-// overlaying real per-membership data from GET /student-groups (see
-// combinedStudents below) — studentGroupId in particular normally comes from
-// that overlay, since it's the /student-groups row's own id, required by
-// freeze/unfreeze/status-change calls (distinct from realId, the student's
-// own id). Where the overlay has no row for a member, the status/id/join date
-// GET /groups/{id} itself names for them (see toRealStudents) are kept.
-// groupStatus is the member's status in this group; active/archived derive from
-// it (see groupStatusFlags).
-// attendanceFrom is the first day the member's attendance here may be marked (see
-// attendanceStartDay): the Attendance tab closes the days before it.
-// debtor: whether the member owes for THIS group, as GET /groups/{id} says (buQarzmi);
-// undefined when the backend sent no verdict, and the signed balance decides then.
+// GroupDetail.students carries no balance, so it starts as a neutral default and each member's
+// status is corrected by overlaying GET /student-groups (see combinedStudents). studentGroupId
+// normally comes from that overlay: it is the /student-groups row's own id, which
+// freeze/unfreeze/status calls need (distinct from realId, the student's id). Without an overlay
+// row, what GET /groups/{id} names for the member is kept. groupStatus is the member's status in
+// this group (active/archived derive from it, see groupStatusFlags). attendanceFrom is the first
+// day attendance may be marked (see attendanceStartDay). debtor: whether the member owes for THIS
+// group, as GET /groups/{id} says (buQarzmi); undefined when the backend sent no verdict, and the
+// signed balance decides then.
 type RealGroupStudent = GroupStudent & {
   realId: string; studentGroupId?: string; groupStatus?: StudentGroupStatus; joinedAt?: string; attendanceFrom?: string;
   debtor?: boolean;
@@ -230,23 +225,12 @@ export const SingleGroup = () => {
     isLoading: reasonsLoading,
     isError: reasonsError,
   } = useReasonsSelectQuery({ status: "ACTIVE", page: 1, limit: 200 }, { skip: !removeOpen });
-  // Full membership roster for this group — the authoritative source for
-  // each student's real status and their /student-groups row id (see
-  // combinedStudents). Confirmed live that omitting `status` does NOT
-  // return every status as this used to assume: the backend silently
-  // excludes INACTIVE/DELETED rows unless one of those is requested
-  // explicitly, so archived memberships need their own two calls below —
-  // without them deriveArchivedFromMemberships never has any real data to
-  // show, and "Arxivdagi o'quvchilarni ko'rsatish" (show archived
-  // students) always renders empty. Also confirmed live that combining
-  // `groupId` with an archived `status` returns nothing even when a
-  // matching row exists (the two filters don't appear to compose on this
-  // backend) — so these two are fetched unscoped (branch-wide, same as
-  // `studentId`+`status` does work) and filtered to this group client-side
-  // instead of via the `groupId` param. Their first page settles nearly every
-  // member; the rest of the pages are read only while a member is still
-  // unaccounted for (see hasUnaccountedMember) — a removed student's row beyond
-  // the first page would otherwise leave them on the roster after a reload.
+  // Full membership roster for this group: the authoritative source for each student's real status
+  // and /student-groups row id (see combinedStudents). The backend excludes INACTIVE/DELETED rows
+  // unless one of them is requested explicitly, so archived memberships need their own two calls
+  // below. Combining `groupId` with an archived `status` returns nothing, so those two are fetched
+  // branch-wide and filtered to this group client-side. Their first page settles nearly every
+  // member; later pages are read only while a member is unaccounted for (see hasUnaccountedMember).
   const { data: studentGroupsData } = useStudentGroupsQuery({ groupId: id ?? "", limit: 500 }, { skip: !id });
   const [readAllPages, setReadAllPages] = useState(false);
   const { rows: inactiveRows, isLoading: inactiveLoading } = useAllStudentGroups("INACTIVE", 500, !id, readAllPages);
@@ -363,22 +347,14 @@ export const SingleGroup = () => {
 
   const membershipByStudentId = useMemo(() => {
     const map = new Map<string, StudentGroupRecord>();
-    // A student removed via SingleGroup itself (status -> INACTIVE/DELETED)
-    // still lingers in GroupDetail.students (the legacy relation `students`
-    // above is built from) until that separately-cached query refetches —
-    // merging in the two archived-status queries here means this overlay
-    // still correctly marks them archived/frozen even during that window,
-    // instead of falling back to students' stale "active" default because
-    // the unfiltered query alone doesn't carry INACTIVE/DELETED rows.
-    // A student who was removed and later re-added has two rows here (the
-    // old INACTIVE one and the new live one) — the newer row (by createdAt)
-    // must win, otherwise the re-added student would read as archived and
-    // their freeze/activate calls would target the dead membership id. The
-    // same row appearing in both lists keeps the later (archived-query) copy.
-    // A live (PROBATION/ACTIVE/FROZEN) row always beats an archived one no
-    // matter what their createdAt values say — freeze/activate/remove must
-    // never be aimed at a dead (INACTIVE/DELETED) membership id, which the
-    // backend answers with an error that reads as "freeze doesn't work".
+    // A student removed here (status -> INACTIVE/DELETED) lingers in GroupDetail.students until
+    // that query refetches, so the two archived-status queries are merged in to mark them
+    // archived/frozen meanwhile.
+    //
+    // A student removed and re-added has two rows (the old INACTIVE one and the new live one): a
+    // live (PROBATION/ACTIVE/FROZEN) row always beats an archived one, and among rows of the same
+    // kind the newer createdAt wins. Freeze/activate/remove must never target a dead membership id:
+    // the backend's error reads as "freeze doesn't work".
     const isLive = (m: StudentGroupRecord) => m.status !== "INACTIVE" && m.status !== "DELETED";
     [...(studentGroupsData?.rows ?? []), ...archivedRowsForThisGroup].forEach((m) => {
       if (!m.studentId) return;
@@ -420,15 +396,11 @@ export const SingleGroup = () => {
     if (groupIsArchived) setReadAllPages(true);
   }, [groupIsArchived]);
 
-  // The roster's debt dot is about THIS group: GET /groups/{id} says per member
-  // whether they owe here (`buQarzmi`, see toRealStudents), which is all the dot
-  // needs - so a group page reads no student list and no per-student profile for it.
-  // Only when some member carries no such verdict (an older backend, or a member
-  // listed from /student-groups alone) does the signed balance decide instead, and
-  // only then is GET /students (first 100 of the branch) read for it, with a
-  // GET /students/{id} for each member outside that page (the figure the student
-  // profile shows). Without that fallback the dot would read the placeholder 0 and
-  // render green even for actual debtors.
+  // The roster's debt dot is about THIS group: GET /groups/{id} says per member whether they owe
+  // here (`buQarzmi`, see toRealStudents). Only when a member carries no such verdict does the
+  // signed balance decide, and only then is GET /students (first 100 of the branch) read, plus GET
+  // /students/{id} for each member outside that page. Without the fallback the dot would read the
+  // placeholder 0 and show green for debtors.
   const rosterIds = useMemo(
     () => [...students, ...extraStudents].map((s) => s.realId).filter(Boolean),
     [students, extraStudents]
@@ -646,11 +618,9 @@ export const SingleGroup = () => {
   const groupCourse = allCoursesData?.data.find((c) => c.id === groupDetailData.data.courseId);
   const branchName = groupCourse?.branch?.name;
 
-  // GET /branches returns every branch regardless of status, including
-  // soft-deleted ones (status: "DELETED") and deactivated ones (status:
-  // "INACTIVE") — Header's own branch dropdown already filters to ACTIVE
-  // only for this exact reason; this picker didn't, so staff could transfer
-  // a student into a branch that no longer exists.
+  // GET /branches returns every branch regardless of status (DELETED and INACTIVE ones included);
+  // like Header's branch dropdown, this picker keeps ACTIVE only, so a student cannot be
+  // transferred into a branch that no longer exists.
   const branchOptions = (allBranchesData?.data ?? [])
     .filter((b) => b.status === "ACTIVE")
     .map((b) => ({ id: b.id, name: b.name }));
@@ -784,15 +754,11 @@ export const SingleGroup = () => {
       return;
     }
     try {
-      // POST /student-groups/{id}/freeze (Swagger): {id} is the membership's
-      // own id (StudentGroupRecord.id), not the student id — startDate is
-      // required. The "Recalculate the balance" checkbox goes along as
-      // `recalculate` (only when ticked): the backend then calculates no debt
-      // for the frozen days, so a student frozen on the day billing began owes
-      // nothing. The membership's real
-      // status (FROZEN) comes back through the studentGroup/group tag
-      // invalidation and combinedStudents' overlay — no local optimistic patch,
-      // same pattern as handleRestoreConfirm/handleBackToTrialLesson.
+      // POST /student-groups/{id}/freeze: {id} is the membership's own id (StudentGroupRecord.id),
+      // not the student id; startDate is required. The "Recalculate the balance" checkbox goes
+      // along as `recalculate`, only when ticked: the backend then calculates no debt for the
+      // frozen days. The new status (FROZEN) comes back through the studentGroup/group tag
+      // invalidation and combinedStudents' overlay, with no local optimistic patch.
       const { recalculateIgnored } = await freezeMembership(freezeStudentGroup, {
         id: studentGroupId,
         startDate: data.startDate,
@@ -818,14 +784,10 @@ export const SingleGroup = () => {
       toast.error(t("singleGroup.activateModal.toast.notFound"));
       return;
     }
-    // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with the
-    // picked day as `endDate` (the day the freeze ends). No paymentStartDate is
-    // sent and no PATCH follows it: what happens to the billing once the freeze is
-    // over is the backend's call (see activateFrozenStudentGroup).
-    //
-    // The end date is never before the freeze's own start (the backend rejects an
-    // end before the start): the mutation reads that start from the membership's
-    // ACTIVE freeze record, falling back to the join date.
+    // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with the picked day as
+    // `endDate`; what happens to billing afterwards is the backend's call. The end is never before
+    // the freeze's own start (the backend rejects it): the mutation reads that start from the
+    // membership's ACTIVE freeze record, falling back to the join date.
     try {
       await activateFrozenStudentGroup({
         id: studentGroupId,
@@ -900,15 +862,10 @@ export const SingleGroup = () => {
     }
   };
 
-  // Promotes a PROBATION (trial-lesson) membership to ACTIVE via the
-  // dedicated POST /student-groups/{id}/graduate-trial (Swagger: no request
-  // body) — unlike the two-step PATCH .../status + PATCH .../{id} this used
-  // to do by hand, this endpoint also activates the student's account if it
-  // was inactive and converts their lead to CONVERTED when they came in
-  // through one, neither of which the manual version ever did. Swagger
-  // shows no body for graduate-trial itself, so the admin-picked
-  // paymentStartDate is still applied as a follow-up PATCH /student-groups/
-  // {id} (same call as before) once the promotion itself has gone through.
+  // Promotes a PROBATION membership to ACTIVE via POST /student-groups/{id}/graduate-trial (no
+  // request body). Unlike a manual status PATCH it also activates the student's account if inactive
+  // and converts their lead to CONVERTED. The admin-picked paymentStartDate is applied afterwards
+  // as a PATCH /student-groups/{id}.
   const handleGraduateTrialConfirm = async (paymentStartDate: string) => {
     const target = selectedStudent;
     setGraduateTrialOpen(false);
@@ -996,14 +953,11 @@ export const SingleGroup = () => {
 
   const handleAddStudentSubmit = async ({ studentId, joinedAt, customPrice, discountReason }: AddStudentPayload) => {
     if (!id) return;
-    // POST /groups/{id}/students/assign (see assignStudentsToGroup in groupsApi)
-    // is the one way a member is added. joinedAt ("since when") is optional.
-    // Business rule: a new student joins on PROBATION (a trial lesson) and
-    // stays there — never frozen — until staff graduate the trial. No
-    // paymentStartDate and never ACTIVE: going through ACTIVE, even briefly,
-    // would trigger PATCH .../status's documented "payment accounting starts"
-    // side effect before a staff member meant it to. The endpoint takes no
-    // price, so customPrice / discountReason are applied to the new
+    // POST /groups/{id}/students/assign is the one way a member is added; joinedAt ("since when")
+    // is optional. Business rule: a new student joins on PROBATION (a trial lesson) and stays there
+    // until staff graduate the trial: no paymentStartDate and never ACTIVE, since going through
+    // ACTIVE, even briefly, triggers PATCH .../status's "payment accounting starts" side effect.
+    // The endpoint takes no price, so customPrice / discountReason are applied to the new
     // membership below.
     try {
       await assignStudentsToGroup({ id, studentIds: [studentId], status: "PROBATION", joinedAt }).unwrap();
@@ -1038,16 +992,13 @@ export const SingleGroup = () => {
     }
   };
 
-  // `moveFrom` is the day the student leaves this group. Payment here is closed on
-  // the day before it (paymentEndDate, see transferEndDate), so a move dated in the
-  // past is not billed here up to today as well.
+  // `moveFrom` is the day the student leaves this group. Payment here is closed on the day before
+  // it (paymentEndDate, see transferEndDate), so a move dated in the past is not billed here up to
+  // today.
   //
-  // The new group gets NO paymentStartDate: sending one would start billing there
-  // from the move. The student lands there on a trial lesson (PROBATION) instead -
-  // payment is not calculated while it lasts - and billing starts when staff
-  // activate them in the new group ("Finish trial lesson"), from the day they pick
-  // (today by default, any earlier day if they say so). The days in between are
-  // billed in neither group.
+  // The new group gets NO paymentStartDate. The student lands there on a trial lesson (PROBATION),
+  // where payment is not calculated, and billing starts when staff activate them ("Finish trial
+  // lesson") from the day they pick. The days in between are billed in neither group.
   const handleMoveStudent = async (newGroupId: string, reason: string, moveFrom: string) => {
     if (!selectedStudent || !id) return;
     try {

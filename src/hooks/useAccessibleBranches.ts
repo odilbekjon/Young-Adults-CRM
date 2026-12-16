@@ -19,17 +19,14 @@ export const activeOwnBranches = (userBranches?: readonly MeUserBranchRef[] | nu
     return ref.branch?.id && (status === "" || status === "ACTIVE") ? [ref.branch] : [];
   });
 
-// The branches a user may work in - the same rule the header's branch picker
-// lists: only a SUPERADMIN / CEO-position account sees every (active) branch;
-// everyone else is limited to the branches of their own account. Those come with
-// their names from GET /auth/me; GET /branches (which not every role may read)
-// is only the fallback, filtered by the account's branchIds.
+// The branches a user may work in, by the rule of the header's branch picker: only a SUPERADMIN /
+// CEO-position account sees every active branch; everyone else gets the branches of their own
+// account, named by GET /auth/me (GET /branches, which not every role may read, is the fallback,
+// filtered by branchIds).
 //
-// `idsOnlyFallback` is the last resort for an account that has branchIds but whose
-// branches can be named by neither source (GET /auth/me lists none and GET /branches
-// is refused or doesn't know them): they are still offered, under a generic name, so
-// such an account never ends up on "no branch" while it has one. It is left off
-// while GET /branches is still loading.
+// `idsOnlyFallback` is the last resort when neither source can name the account's branches: they
+// are offered under a generic name so the account never ends up on "no branch". It stays off while
+// GET /branches is loading.
 export const pickAccessibleBranches = ({
   isCeo,
   allBranches,
@@ -54,21 +51,14 @@ export const pickAccessibleBranches = ({
 
 export type BranchSelectionFix = { type: "select"; id: string; name: string } | { type: "clear" } | null;
 
-// What the header's branch picker must do about the branch currently selected
-// (persisted in localStorage and sent as x-branch-id with every request):
-//   - a CEO may select anything that exists; a selection GET /branches doesn't know
-//     (a deleted branch, one from another backend) is cleared back to "All branches"
-//   - anyone else works inside one of their own branches: a selection that is not
-//     one of theirs - none yet, or left over from an earlier session on this
-//     browser - becomes the branch they last worked in on this browser
-//     (`preferredBranchId`, see utils/branchMemory) when that is still one of
-//     theirs, else their first branch, and is never left in place just because
-//     GET /branches happens to list it
-//   - an account that is known (or failed to load) but has no branch at all - once
-//     GET /branches, the fallback that may still name its branches, has answered -
-//     keeps no selection, since whatever is selected can't be theirs
-//   - while the account is still loading nothing changes, so a valid choice
-//     survives a page reload
+// What the header's branch picker must do about the selected branch (persisted in localStorage,
+// sent as x-branch-id):
+//  - CEO: any existing branch may be selected; one GET /branches does not know is cleared to "All
+//    branches";
+//  - anyone else: a selection that is not one of their branches becomes `preferredBranchId`
+//    (utils/branchMemory) if still theirs, else their first branch;
+//  - an account with no branch at all keeps no selection, once GET /branches has answered;
+//  - while the account is loading nothing changes, so a valid choice survives a reload.
 // `listedBranchIds` (CEO only) is undefined until GET /branches has answered.
 export const resolveBranchSelection = ({
   isCeo,

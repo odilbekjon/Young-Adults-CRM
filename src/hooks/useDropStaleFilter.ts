@@ -1,13 +1,8 @@
 import { useEffect, useRef } from "react";
 
-// A saved filter that names a branch-specific thing (a course) must not outlive
-// what it refers to. It is dropped when
-//  - the header's branch changes (the thing belonged to the old branch), and
-//  - the current options have loaded and no longer contain it (e.g. it was saved
-//    under another branch before a reload).
-// Otherwise the table would stay narrowed to a filter the user cannot even see
-// among the options. `options` is undefined while they are loading - nothing is
-// judged then.
+// A saved filter that names a branch-specific thing (a course) must not outlive it. It is dropped
+// when the header's branch changes, or when the loaded `options` no longer contain it. `options` is
+// undefined while loading; nothing is judged then.
 export const useDropStaleFilter = ({
   value,
   options,

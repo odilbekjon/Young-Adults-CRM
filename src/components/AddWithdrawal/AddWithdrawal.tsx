@@ -57,8 +57,7 @@ export const AddWithdrawal = ({ open, onClose }: { open: boolean; onClose: () =>
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // Default to whichever branch is active in the header each time the
-  // drawer opens — still editable, just no longer defaulting to blank.
+  // Defaults to the branch active in the header each time the drawer opens; still editable.
   useEffect(() => {
     if (open) setSelectedBranchId(headerBranchId ?? "");
   }, [open, headerBranchId]);

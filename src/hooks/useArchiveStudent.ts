@@ -27,24 +27,20 @@ export type LeaveGroupResult = "left" | "not-found";
 
 const LIVE_STATUSES = ["PROBATION", "ACTIVE", "FROZEN"] as const;
 
-// The one "remove / archive / delete student" flow shared by Students,
-// StudentProfile and SingleGroup.
+// The one "remove / archive / delete student" flow shared by Students, StudentProfile and
+// SingleGroup.
 //
-// leaveGroup is the "Current group" outcome: only this group's membership ends.
+// leaveGroup: only this group's membership ends.
 //
-// archiveStudent is the "All groups" outcome:
-//  1. PATCH /student-groups/{id}/status INACTIVE with reasonId + reason (the
-//     comment) + isAllGroup ends every live group membership; any live
-//     membership left over is ended one by one.
-//  2. POST /students/{id}/status INACTIVE with the same reasonId + reason
-//     (Swagger: records the reason to the student's history) archives the
-//     account. That alone is "archive": the student stays on the Archive page.
+// archiveStudent ("All groups"):
+//  1. PATCH /student-groups/{id}/status INACTIVE with reasonId + reason + isAllGroup ends every
+//     live membership; any left over are ended one by one.
+//  2. POST /students/{id}/status INACTIVE with the same reasonId + reason archives the account and
+//     records the reason in the student's history.
 //
-// deleteStudent is the second, separate outcome ("Delete student" in the
-// dialog): the same two steps first (so memberships are ended — the backend
-// refuses DELETE while any is live — and the reason lands in the student's
-// history), then DELETE /students/{id}, which sets status DELETED and takes
-// the student off the Archive page too.
+// deleteStudent ("Delete student"): the same two steps first (the backend refuses DELETE while a
+// membership is live), then DELETE /students/{id}, which sets status DELETED and takes the student
+// off the Archive page too.
 export const useArchiveStudent = () => {
   const [fetchMemberships] = useLazyStudentGroupsQuery();
   const [updateStudentGroupStatus] = useUpdateStudentGroupStatusMutation();

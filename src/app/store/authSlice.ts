@@ -73,15 +73,10 @@ export const loginSuccess = (token: string, refreshToken?: string, role?: string
   // (or get refused) the new account's very first requests. It goes before the
   // token is stored so no request can be sent with it.
   dispatch(clearSelectedBranch());
-  // Then the account gets back what IT had when it last left this browser: the
-  // branch selected in the header (a CEO's "All branches" included - that is
-  // simply no selection) and the filters of its pages. Both are kept under the
-  // account's own id, so nothing here can come from another account. A remembered
-  // branch that no longer exists, or is no longer the account's, is corrected by
-  // the header's branch picker as on any page load (Header.tsx); an account with
-  // nothing remembered gets its own branch from that picker, as before. A
-  // STUDENT's /student-portal/* identity comes purely from the token, and a
-  // TEACHER is scoped the same way as staff.
+  // Then the account gets back what it had when it last left this browser: the branch selected in
+  // the header (a CEO's "All branches" included) and its page filters, kept under the account's own
+  // id. A remembered branch that no longer exists or is no longer the account's is corrected by the
+  // header's branch picker (Header.tsx).
   if (userId) {
     const remembered = recallBranch(userId);
     if (remembered) dispatch(restoreSelectedBranch(remembered));
@@ -105,14 +100,10 @@ export const syncRole = (role: string) => (dispatch: AppDispatch, getState: () =
   dispatch(setRole(role));
 };
 
-// Records whose session this is once GET /auth/me has named the account, for a
-// session that doesn't know yet: one that was already signed in when this was
-// released, or a login response that carried no user id. From here on the
-// account's branch is remembered like in any other session. A branch that is
-// selected right now is taken as the account's current choice; with none
-// selected, the branch (and, in a tab that holds no page state, the filters) the
-// account left with are brought back - the same thing loginSuccess does when it
-// knows the id up front.
+// Records whose session this is once GET /auth/me has named the account, for a session that does
+// not know yet (a login response without a user id). A branch selected right now is taken as the
+// account's current choice; with none selected, the branch and filters the account left with are
+// brought back, as loginSuccess does.
 export const adoptSessionUser = (userId: string) => (
   dispatch: AppDispatch,
   getState: () => { auth: AuthState; branch: { selectedBranchId: string | null } },

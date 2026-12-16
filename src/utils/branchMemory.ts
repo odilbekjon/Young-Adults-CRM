@@ -1,11 +1,8 @@
-// The branch each account had selected in the header when it last worked on this
-// browser, so signing in again opens the same branch instead of the default
-// ("All branches" for a CEO, the first own branch for everyone else).
-//
-// It is kept per ACCOUNT id on purpose. The live selection (branchSlice) is sent
-// as x-branch-id with every request and is wiped at every login and logout so one
-// account never inherits another's branch; this memory only ever hands a branch
-// back to the account that picked it.
+// The branch each account had selected in the header when it last worked on this browser, so
+// signing in again opens the same branch instead of the default. It is kept per ACCOUNT id on
+// purpose: the live selection (branchSlice) is wiped at every login and logout so one account never
+// inherits another's branch, and this memory only hands a branch back to the account that picked
+// it.
 const STORAGE_KEY = "ya-crm:lastBranch";
 // A CEO's deliberate "All branches" - told apart from "nothing remembered".
 const ALL_BRANCHES = "all";

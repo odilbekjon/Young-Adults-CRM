@@ -46,24 +46,13 @@ const asString = (raw: unknown): string | null => {
     return String(raw);
 };
 
-// Confirmed live (2026-09): money fields on this backend aren't always
-// plain numbers — some come back as a serialized decimal object
-// ({s: sign, e: exponent, d: [digits]}, matching decimal.js's internal
-// shape), which `Number(...)` on its own turns into NaN and silently
-// coerces to 0. Same fix as financeApi.tsx's own `asMoney` (GET
-// /students/{id}/payments returns amount this way, same as GET
-// /finance/payments — this module didn't have the fix, so every payment
-// amount and monthly charge/paid figure on StudentProfile showed 0 UZS).
-// Goes through decimalToNumber so the sign (`s`) and multi-word digit arrays
-// (amounts >= 10 000 000, fractions) are honored — reading only `d[0]` turned
-// a -300 000 balance into +300 000 and 12 000 000 into 1.
+// Money fields can arrive as a serialized decimal object ({s, e, d}); decimalToNumber handles the
+// sign and multi-word digit arrays (same as financeApi's asMoney).
 const asMoney = (raw: unknown): number => decimalToNumber(raw) ?? 0;
 
-// Backend's exact envelope for GET /students/{id}/comments isn't documented
-// beyond a 200 status, so the list is looked up under the usual wrappers and
-// each field under the names the backend might use (same defensive approach
-// as groupsApi's normalizeComments, just wider — a comment whose text sits
-// under an unexpected key used to render as an empty card).
+// The envelope of GET /students/{id}/comments is not documented beyond a 200, so the list is looked
+// up under the usual wrappers and each field under the names the backend might use (the same
+// defensive approach as groupsApi's normalizeComments, just wider).
 const personName = (raw: unknown): string | null => {
     if (raw === undefined || raw === null || raw === "") return null;
     if (typeof raw !== "object") return String(raw);
@@ -106,15 +95,9 @@ const normalizeStudentComments = (raw: unknown): StudentComment[] =>
         };
     });
 
-// GET /students/{id}/history — run through the same normalizer as a group's
-// history (status transitions with reason/comment, group, field changes,
-// actor, full timestamp) so every recorded event reaches the UI. Confirmed
-// live: a row is {action: "Talaba X tomonidan yaratildi (holati: ACTIVE)",
-// type: "ACTION", category: "SYSTEM", date, user: {name}, device: {deviceName}}
-// - `action` is the backend's own sentence while `type`/`category` are mere
-// classifiers, so the generic normalizer (which treats a present `type` as the
-// event name) would reduce every row to a bare "Action". The sentence becomes
-// the title here, and the rows come back newest first.
+// GET /students/{id}/history, run through the same normalizer as a group's history. A row is
+// {action, type, category, date, user, device}: `action` is the backend's own sentence and becomes
+// the title (`type`/`category` are only classifiers). Rows come back newest first.
 const normalizeStudentHistory = (raw: unknown): StudentHistoryEntry[] => {
     const rows = extractHistoryList(raw).filter((row): row is Record<string, unknown> => !!row && typeof row === "object");
     const stamp = (entry: StudentHistoryEntry) => new Date(entry.createdAt).getTime() || 0;
@@ -157,9 +140,8 @@ const normalizeStudentSmsHistory = (raw: unknown): StudentSmsEntry[] => {
 const normalizeStudentPayments = (raw: unknown): StudentPaymentsResult => {
     const container = (raw ?? {}) as Record<string, unknown>;
     const dataBlock = (container.data ?? container) as Record<string, unknown>;
-    // Confirmed live: `data` is the bare rows array, with pagination in
-    // top-level `meta`; the totals block, when sent, is a sibling `summary`
-    // (or sits on `data` itself in the object-shaped variant).
+    // `data` is the bare rows array with pagination in top-level `meta`; the totals block, when
+    // sent, is a sibling `summary` (or sits on `data` itself in the object-shaped variant).
     const summaryBlock = ((container.summary ?? (Array.isArray(dataBlock) ? {} : dataBlock)) as Record<string, unknown>);
     const list: unknown[] = Array.isArray(dataBlock)
         ? dataBlock
@@ -169,10 +151,8 @@ const normalizeStudentPayments = (raw: unknown): StudentPaymentsResult => {
         ? dataBlock.payments
         : [];
     const rows = (list as Record<string, unknown>[]).map((r, i) => {
-        // Confirmed live: `student` nests `{id, name, phone, photo}`, `group`
-        // nests `{id, name, course:{...}}`, and `paymentMethod` nests
-        // `{id, name, code}` — not the flat studentName/groupName/
-        // paymentMethodName strings this was previously reading.
+        // `student` nests {id, name, phone, photo}, `group` nests {id, name, course:{...}} and
+        // `paymentMethod` nests {id, name, code}.
         const student = (r.student ?? {}) as Record<string, unknown>;
         const group = (r.group ?? {}) as Record<string, unknown>;
         const method = (r.paymentMethod ?? {}) as Record<string, unknown>;
@@ -243,10 +223,9 @@ const normalizeFinancePaymentEntry = (r: Record<string, unknown>): StudentFinanc
     notes: asString(r.notes),
 });
 
-// GET /students/{id}/finance-history — confirmed live (2026-09): each
-// month entry carries its own `debts` (system-generated monthly group
-// charges) and `payments` (real payments) arrays — see the doc comment on
-// StudentFinanceHistoryEntry in types.d.ts for the full real shape.
+// GET /students/{id}/finance-history: each month entry carries its own `debts` (system-generated
+// monthly group charges) and `payments` (real payments) arrays; see StudentFinanceHistoryEntry in
+// types.d.ts for the shape.
 const normalizeStudentFinanceHistory = (raw: unknown): StudentFinanceHistoryEntry[] => {
     const container = (raw ?? {}) as Record<string, unknown>;
     const list: unknown[] = Array.isArray(raw)
@@ -509,14 +488,10 @@ export const studentsApi = baseApi.injectEndpoints({
             }),
             providesTags: ["student"],
         }),
-        // GET /students/{id}/groups — every group membership the student has
-        // (currently studying, frozen, or trial), used by Student Profile's
-        // Groups tab. This is distinct from GET /students (list) and GET
-        // /students/{id} (StudentDetail), neither of which include per-group
-        // status/course/teacher/dates — those pages previously fell back to
-        // unrelated mock data for this.
-        // GET /students/{id}/for-edit — every personal/contact field of the
-        // student plus branch ids; used by the profile card and the edit forms.
+        // GET /students/{id}/groups: every group membership the student has (studying, frozen or
+        // trial), for the profile's Groups tab. GET /students and GET /students/{id} carry no
+        // per-group status, course, teacher or dates. GET /students/{id}/for-edit: every
+        // personal/contact field plus branch ids; used by the profile card and the edit forms.
         studentForEdit: builder.query<studentForEditResponse, string>({
             query: (id) => ({ url: `${PATHS.STUDENTS}/${id}/for-edit`, method: "GET" }),
             transformResponse: (response: unknown) => ({ success: true, data: normalizeStudentForEdit(response) }),
@@ -689,10 +664,8 @@ export const studentsApi = baseApi.injectEndpoints({
             // "smsHistory": what sendSmsToStudents invalidates (see smsApi).
             providesTags: ["student", "smsHistory"],
         }),
-        // GET /students/{id}/payments — the student's own payment registry
-        // plus totals (totalPaid/totalCharged/balance/totalDebt), scoped
-        // server-side by id rather than the name-search this app previously
-        // had to do against the whole-branch GET /finance/payments registry.
+        // GET /students/{id}/payments: the student's own payment registry plus totals
+        // (totalPaid/totalCharged/balance/totalDebt), scoped server-side by id.
         studentPayments: builder.query<StudentPaymentsResult, StudentPaymentsRequest>({
             query: ({ id, ...args }) => {
                 const params = new URLSearchParams();

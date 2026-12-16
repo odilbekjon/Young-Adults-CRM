@@ -1,12 +1,10 @@
-// src/pages/groups/ActivateModal.tsx
-// Has staff pick one date, no date pre-picked: the field starts empty and "Submit"
-// stays disabled until they choose one. Two callers share it:
-//  - unfreezing a FROZEN membership: the date is the day the freeze ends, sent as
-//    `endDate` of POST /student-groups/{id}/unfreeze - and nothing else (no
-//    paymentStartDate, see handleActivateConfirm in SingleGroup.tsx);
-//  - returning an archived member to ACTIVE: the date is the day payment starts,
-//    sent with the status in one PATCH /student-groups/{id} (handleRestoreConfirm).
-// `description` lets each caller say which of the two the date is.
+// Has staff pick one date; the field starts empty and "Submit" stays disabled until they choose.
+// Two callers share it:
+//  - unfreezing a FROZEN membership: the day the freeze ends, sent as `endDate` of POST
+//    /student-groups/{id}/unfreeze (handleActivateConfirm in SingleGroup.tsx);
+//  - returning an archived member to ACTIVE: the day payment starts, sent with the status in one
+//    PATCH /student-groups/{id} (handleRestoreConfirm).
+// `description` lets each caller say which one the date is.
 import { useEffect, useState } from "react";
 import { Dialog, DialogTitle, DialogContent, DialogActions, Typography, IconButton, Button } from "@mui/material";
 import { MdClose } from "react-icons/md";

@@ -1,11 +1,9 @@
-// Swagger documents every /salaries endpoint's parameters and request bodies,
-// but never expands the Responses section (each shows only "200 / No links"),
-// so the response shapes below are normalized defensively — the same approach
-// archivesApi and reportsApi already take in this project. The endpoint
-// descriptions do pin down several field names (periodYear, periodMonth,
-// teacherId, status: DRAFT|PUBLISHED|PAID), so those are read first.
+// Swagger documents every /salaries endpoint's parameters and request bodies but never expands the
+// Responses, so the response shapes below are normalized defensively (as archivesApi and reportsApi
+// do). The descriptions pin down some field names (periodYear, periodMonth, teacherId, status:
+// DRAFT|PUBLISHED|PAID), which are read first.
 //
-// `x-lang` and `x-branch-id` are sent centrally by baseApi's prepareHeaders.
+// `x-lang` and `x-branch-id` are sent by baseApi.
 
 export type PayrollStatus = "DRAFT" | "PUBLISHED" | "PAID";
 

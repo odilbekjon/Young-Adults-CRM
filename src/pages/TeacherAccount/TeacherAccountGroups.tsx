@@ -1,11 +1,8 @@
-// "Groups" part of the TEACHER Account → Profile tab: this teacher's own groups
-// as cards (GET /teacher-portal/groups) and, for the selected one, its details
-// and roster (GET /teacher-portal/groups/{id} + /students). The list endpoint
-// often leaves out course/dates/room/time, so every group is completed from
-// its own detail (GET /teacher-portal/groups/{id}) and the schedule
-// (GET /teacher-portal/schedule) — see useMergedGroup. Renders two grid
-// cells (cards column + selected-group panel) for TeacherOwnProfile's
-// `.teacher-profile-grid`, mirroring the admin TeacherProfile layout.
+// "Groups" part of the TEACHER Account > Profile tab: the teacher's groups as cards (GET
+// /teacher-portal/groups) and, for the selected one, its details and roster (GET
+// /teacher-portal/groups/{id} + /students). The list endpoint often omits course/dates/room/time,
+// so each group is completed from its detail and the schedule (see useMergedGroup). Renders two
+// grid cells for TeacherOwnProfile's `.teacher-profile-grid`.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";

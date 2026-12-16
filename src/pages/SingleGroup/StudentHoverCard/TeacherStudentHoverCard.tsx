@@ -1,18 +1,11 @@
-// The hover card a TEACHER-role session gets on a student row — both the group
-// page roster (TeacherGroupDetail) and the Account page roster (TeacherStudentRow).
-// The staff card (StudentHoverCard) is a different thing: it shows money and links
-// to the profile, which a teacher must not get. This one carries ONLY
-//   - the balance STATUS: "Debtor" / "No debt" — never an amount, a currency
-//     figure or a sign, anywhere in the DOM (text, title, aria-*),
-//   - the phone number,
-//   - the day the student joined this group,
-//   - the day billing in this group became active.
-// A value the backend did not send reads "—". Everything comes from the teacher's
-// own roster row (GET /teacher-portal/groups/{id}/students); no staff endpoint is
-// called.
+// The hover card a TEACHER session gets on a student row (group page roster and Account page
+// roster). Unlike the staff card it shows no money and no profile link. It carries ONLY the balance
+// STATUS ("Debtor" / "No debt", never an amount, anywhere in the DOM), the phone, the day the
+// student joined this group and the day billing here became active; a value the backend did not
+// send reads "—". All of it comes from the teacher's roster row (GET
+// /teacher-portal/groups/{id}/students); no staff endpoint is called.
 //
-// `useStudentCardTrigger` (its own file) gives the row its behaviour: hover, keyboard
-// focus and tap open the card; blur, Escape and a press elsewhere close it.
+// `useStudentCardTrigger` (its own file) gives the row its behaviour.
 import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";

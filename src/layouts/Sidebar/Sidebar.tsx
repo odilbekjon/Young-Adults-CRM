@@ -160,12 +160,10 @@ const SUBMENUS: Record<string, SubMenuItem[]> = {
   ],
 };
 
-// ─── Permission label mapping ──────────────────────────────────────────────
-// Maps nav/submenu paths to the /auth/sidebar `labels` that grant them
-// (AUTH_ROLE_DOCS.md §3/§10). A path with no entry here has no documented
-// backend label and stays visible to any non-TEACHER/STUDENT staff member,
-// same as before this mapping existed — TEACHER's own visibility is still
-// governed entirely by useTeacherNavItems below, not by this.
+// ─── Permission label mapping ─── Maps nav/submenu paths to the /auth/sidebar `labels` that grant
+// them (AUTH_ROLE_DOCS.md §3/§10). A path with no entry has no documented backend label and stays
+// visible to any non-TEACHER/STUDENT staff member; TEACHER visibility is governed by
+// useTeacherNavItems below.
 
 // Top-level NAV_ITEMS: several labels means "any one grants entry" (e.g. a
 // Manager holding only PAYMENTS still needs to see the Finance nav item).

@@ -43,32 +43,17 @@ import {
     GroupDay,
 } from "./types";
 
-// Cache tag of the memberships that are still part of a group (PROBATION /
-// ACTIVE / FROZEN). Every /student-groups read except the INACTIVE/DELETED lists
-// carries it next to "studentGroup". Freezing, unfreezing and activating a student
-// change a live membership only, so they invalidate this tag instead of
-// "studentGroup" and the two archived-roster lists (up to 500 rows each, plus
-// their further pages, on every group page) are not downloaded again for nothing.
-// Anything that can move a membership in or out of the archive keeps invalidating
-// "studentGroup", which every list carries.
+// Cache tag of the memberships still part of a group (PROBATION / ACTIVE / FROZEN). Freezing,
+// unfreezing and activating only change a live membership, so they invalidate this tag instead of
+// "studentGroup" and the archived-roster lists are not downloaded again. Anything that can move a
+// membership in or out of the archive invalidates "studentGroup".
 export const LIVE_MEMBERSHIPS = "studentGroupLive" as const;
 
 const isArchivedStatus = (status: string | undefined): boolean => status === "INACTIVE" || status === "DELETED";
 
-// Swagger (POST /api/v1/groups) declares the request body as multipart/
-// form-data explicitly — this is the only content type the endpoint
-// accepts, so a JSON body is rejected outright.
-//
-// Array fields (days, teacherIds, studentIds) were originally sent as
-// repeated same-name parts with no bracket suffix (the plain OpenAPI 3
-// "explode" convention). Confirmed against the live API: with exactly one
-// item selected, that encoding arrives server-side as a bare scalar string
-// instead of a one-element array, and class-validator's @IsArray() rejects
-// it with "teacherIds must be an array" (400). The bracket suffix below is
-// the standard fix for multer/append-field-based multipart parsers — it
-// forces array parsing on the backend regardless of item count, while the
-// base field name (teacherIds) is unaffected since brackets are stripped
-// during parsing.
+// POST /groups takes multipart/form-data only. Array fields (days, teacherIds, studentIds) are sent
+// with a bracket suffix (`teacherIds[]`): without it a single item arrives as a bare string and
+// fails class-validator's @IsArray().
 const appendGroupFormData = (formData: FormData, data: Partial<CreateGroupRequest>) => {
     const { days, teacherIds, studentIds, tagIds, ...rest } = data;
     (Object.keys(rest) as (keyof typeof rest)[]).forEach((key) => {
@@ -419,17 +404,11 @@ const buildStudentGroupsQueryString = (args: StudentGroupsRequest = {}): string 
     return qs.toString();
 };
 
-// Swagger: POST .../freeze, PATCH /student-groups/{id} and PATCH
-// .../status all declare multipart/form-data bodies (same convention as
-// appendGroupFormData above, minus the array-field handling this resource
-// doesn't need).
+// POST .../freeze, PATCH /student-groups/{id} and PATCH .../status all take multipart/form-data.
 //
-// A boolean `false` is skipped rather than sent: multipart can only carry it
-// as the string "false", which this backend's validator rejects or coerces to
-// true (confirmed live for the same reason on PaymentMethod.isDefault — see
-// appendPaymentMethodFormData in financeApi). Every boolean field on these
-// endpoints (isAllGroup, studentDelete) defaults to false server-side, so
-// omitting it is equivalent; `true` is still sent.
+// A boolean `false` is skipped, not sent: multipart can only carry the string "false", which this
+// backend rejects or coerces to true. Boolean fields such as isAllGroup and studentDelete default
+// to false server-side; `true` is still sent.
 const appendStudentGroupFormData = (data: Record<string, string | number | boolean | undefined>): FormData => {
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
@@ -634,14 +613,10 @@ export const groupsApi = baseApi.injectEndpoints({
             transformResponse: (response: { data: unknown }) => normalizeComments(response?.data),
             providesTags: ["group"],
         }),
-        // POST /groups/{id}/students/assign (Swagger: JSON body) — the single
-        // way a student, or many at once, is added to a group. An older backend
-        // never created the /student-groups membership row through it (so
-        // freeze/unfreeze/status calls had nothing to act on); the backend owner
-        // now wants it used for every add. Callers that need the new membership
-        // ids look them up afterwards (the response documents none). Callers
-        // pass status PROBATION (a trial lesson), never ACTIVE: going through
-        // ACTIVE would start payment accounting too early.
+        // POST /groups/{id}/students/assign (JSON) is the one way students are added, one or many
+        // per request. The response names no membership ids, so callers look them up afterwards.
+        // Callers pass status PROBATION, never ACTIVE: ACTIVE would start payment accounting too
+        // early.
         assignStudentsToGroup: builder.mutation<AssignStudentsResponse, AssignStudentsRequest>({
             query: ({ id, ...body }) => ({
                 url: `${PATHS.GROUPS}/${id}/students/assign`,
@@ -821,14 +796,11 @@ export const groupsApi = baseApi.injectEndpoints({
             },
             invalidatesTags: [LIVE_MEMBERSHIPS, "group", "student"],
         }),
-        // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with
-        // the multipart field `endDate` (Swagger: the day the freeze ends) and
-        // nothing else - no PATCH /student-groups/{id} and no paymentStartDate
-        // follow it, the backend alone decides what happens to the billing once
-        // the freeze is over. The only thing done first is reading when the running
-        // freeze began (GET /student-freezes, else `fallbackFreezeStart` - the join
-        // date): the backend refuses an end before the start, so a date picked
-        // earlier than the freeze is sent as the freeze's own start day.
+        // FROZEN -> ACTIVE: ONE request, POST /student-groups/{id}/unfreeze with the multipart
+        // field `endDate` (the day the freeze ends); the backend alone decides what happens to
+        // billing afterwards. The running freeze's start is read first (GET /student-freezes, else
+        // `fallbackFreezeStart`): the backend refuses an end before the start, so an earlier pick
+        // is sent as the freeze's own start day.
         activateFrozenStudentGroup: builder.mutation<StudentGroupActionResponse, ActivateFrozenStudentGroupRequest>({
             async queryFn({ id, studentId, groupId, endDate: picked, fallbackFreezeStart }, api, _extra, baseQuery) {
                 const freezeStart = (await findRunningFreezeStart(api.dispatch, { studentId, groupId, studentGroupId: id }))

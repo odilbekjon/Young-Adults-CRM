@@ -11,14 +11,13 @@ export interface RosterStudent {
 
 const isLiveMembership = (m: { status: string }) => m.status !== "INACTIVE" && m.status !== "DELETED";
 
-// Who is in a group right now. GET /groups' own `students` list keeps naming a
-// student after they left the group or were archived, so it is corrected with the
-// memberships (GET /student-groups), the same way the group's own page does it:
-//   - a listed student whose membership in THIS group is archived (INACTIVE /
-//     DELETED) is dropped, unless a live membership says they are back in it;
-//   - a live member the list does not name yet (just added) is put in;
-//   - a listed student no membership row accounts for stays.
-// Trial and frozen members are still members; only archived ones are out.
+// Who is in a group right now. GET /groups' own `students` list keeps naming a student after they
+// left or were archived, so it is corrected with GET /student-groups, as the group's own page does:
+//  - a listed student whose membership here is archived (INACTIVE / DELETED) is dropped, unless a
+//    live membership says they are back;
+//  - a live member the list does not name yet is added;
+//  - a listed student no membership row accounts for stays.
+// Trial and frozen members are still members.
 export const liveRosterOf = (
   group: Pick<Group, "id" | "students">,
   liveRows: StudentGroupRecord[],

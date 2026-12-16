@@ -636,19 +636,15 @@ export const groupsApi = baseApi.injectEndpoints({
             invalidatesTags: ["group", "studentGroup", "student"],
         }),
         transferStudent: builder.mutation<TransferStudentResponse, TransferStudentRequest>({
-            // reason is required by the live backend (confirmed: omitting it
-            // 400s with "reason should not be empty" + "reason must be a
-            // string" — both class-validator's messages for a missing field,
-            // not an empty-string one), so it's always sent.
-            // The dates (see TransferStudentRequest) are only sent when given.
-            query: ({ id, studentId, newGroupId, reason, paymentStartDate, paymentEndDate, keepCustomPrice }) => ({
+            // `reason` is required by the backend, so it is always sent; the end date
+            // only when given (see TransferStudentRequest).
+            query: ({ id, studentId, newGroupId, reason, paymentEndDate, keepCustomPrice }) => ({
                 url: `${PATHS.GROUPS}/${id}/students/transfer`,
                 method: "POST",
                 body: {
                     studentId,
                     newGroupId,
                     reason,
-                    ...(paymentStartDate && { paymentStartDate }),
                     ...(paymentEndDate && { paymentEndDate }),
                     ...(keepCustomPrice !== undefined && { keepCustomPrice }),
                 },

@@ -996,7 +996,7 @@ export const SingleGroup = () => {
   // it (paymentEndDate, see transferEndDate), so a move dated in the past is not billed here up to
   // today.
   //
-  // The new group gets NO paymentStartDate. The student lands there on a trial lesson (PROBATION),
+  // The new group is told no start date: the student lands there on a trial lesson (PROBATION),
   // where payment is not calculated, and billing starts when staff activate them ("Finish trial
   // lesson") from the day they pick. The days in between are billed in neither group.
   const handleMoveStudent = async (newGroupId: string, reason: string, moveFrom: string) => {

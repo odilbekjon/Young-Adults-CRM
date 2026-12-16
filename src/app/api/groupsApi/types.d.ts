@@ -218,25 +218,18 @@ export interface RemoveStudentFromGroupResponse {
   message?: string;
 }
 
-// POST /groups/{id}/students/transfer — Swagger's body is {studentId, newGroupId,
-// reason, paymentEndDate, paymentStartDate, keepCustomPrice}. The live backend
-// rejects a request that omits reason with "reason should not be empty" + "reason
-// must be a string" (both class-validator messages for a missing/undefined
-// field), so it's required here, not optional.
+// POST /groups/{id}/students/transfer. `reason` is required: omitting it answers 400
+// ("reason should not be empty"). `paymentEndDate` is the last day payment is
+// calculated in the OLD group (the day before the move, see transferEndDate); left
+// out, the backend picks the day itself.
 //
-// The two dates are optional; left out, the backend picks the day itself (today):
-//   - paymentEndDate: the last day payment is calculated in the OLD group (the day
-//     before the student moves, see transferEndDate). The UI sends it.
-//   - paymentStartDate: the first day payment is calculated in the NEW group, which
-//     would start billing there from the move. The UI does NOT send it: a moved
-//     student joins the new group on a trial lesson (PROBATION, payment not
-//     calculated) and billing starts when staff activate them, from the day they pick.
+// The new group is told no start date: a moved student joins it on a trial lesson
+// (PROBATION, no payment), and billing starts only when staff activate them there.
 export interface TransferStudentRequest {
   id: string;
   studentId: string;
   newGroupId: string;
   reason: string;
-  paymentStartDate?: string;
   paymentEndDate?: string;
   // Swagger also takes keepCustomPrice (carry the student's custom price to the
   // new group); not sent - the base price of the other group may differ.

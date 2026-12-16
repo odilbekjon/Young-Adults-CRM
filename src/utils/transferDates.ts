@@ -11,7 +11,7 @@ export const dayBefore = (iso: string): string => {
 // (YYYY-MM-DD): the day before. Sent as the transfer's paymentEndDate it closes billing here on the
 // day they leave.
 //
-// Nothing is sent for the NEW group: the student joins on a trial lesson (PROBATION), and billing
+// The NEW group is told no start date: the student joins on a trial lesson (PROBATION), and billing
 // starts only when staff activate them there (see handleMoveStudent).
 //
 // `oldStart` is the day payment began in the old group (its paymentStartDate, else the join day). A

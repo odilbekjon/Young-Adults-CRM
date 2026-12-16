@@ -459,35 +459,19 @@ describe("groupsApi membership writes", () => {
     expect(JSON.parse(requests[0].body)).toEqual({ studentId: "s1", newGroupId: "g2", reason: "Level up" });
   });
 
-  it("sends the payment start and end dates of the move when given", async () => {
+  it("sends the payment end date of the move when given, and never a start date", async () => {
     const store = createTestStore();
     const { requests } = stubFetch(() => jsonResponse({ success: true }));
 
     await store.dispatch(
       groupsApi.endpoints.transferStudent.initiate({
-        id: "g1", studentId: "s1", newGroupId: "g2", reason: "Level up",
-        paymentStartDate: "2026-11-02", paymentEndDate: "2026-11-01",
-      }),
-    );
-
-    expect(JSON.parse(requests[0].body)).toEqual({
-      studentId: "s1", newGroupId: "g2", reason: "Level up", paymentStartDate: "2026-11-02", paymentEndDate: "2026-11-01",
-    });
-  });
-
-  it("sends only the start date when there is no end date to give", async () => {
-    const store = createTestStore();
-    const { requests } = stubFetch(() => jsonResponse({ success: true }));
-
-    await store.dispatch(
-      groupsApi.endpoints.transferStudent.initiate({
-        id: "g1", studentId: "s1", newGroupId: "g2", reason: "Level up", paymentStartDate: "2026-11-02",
+        id: "g1", studentId: "s1", newGroupId: "g2", reason: "Level up", paymentEndDate: "2026-11-01",
       }),
     );
 
     const body = JSON.parse(requests[0].body);
-    expect(body.paymentStartDate).toBe("2026-11-02");
-    expect("paymentEndDate" in body).toBe(false);
+    expect(body).toEqual({ studentId: "s1", newGroupId: "g2", reason: "Level up", paymentEndDate: "2026-11-01" });
+    expect("paymentStartDate" in body).toBe(false);
     expect("keepCustomPrice" in body).toBe(false);
   });
 
@@ -501,7 +485,7 @@ describe("groupsApi membership writes", () => {
     expect(reads()).toHaveLength(1);
 
     await store.dispatch(
-      groupsApi.endpoints.transferStudent.initiate({ id: "g1", studentId: "s1", newGroupId: "g2", reason: "Level up", paymentStartDate: "2026-11-02" }),
+      groupsApi.endpoints.transferStudent.initiate({ id: "g1", studentId: "s1", newGroupId: "g2", reason: "Level up" }),
     );
 
     await vi.waitFor(() => expect(reads()).toHaveLength(2));

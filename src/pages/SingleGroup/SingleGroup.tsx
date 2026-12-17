@@ -910,7 +910,7 @@ export const SingleGroup = () => {
   const handleRemoveStudent = async () => {
     if (!selectedStudent || !id || isRemoving) return;
     const studentId = selectedStudent.realId;
-    const args = { studentId, reasonId: removeReasonId || undefined, comment: removeComment };
+    const args = { studentId, reasonId: removeReasonId || undefined, comment: removeComment, recalculate: removeRecalculate || undefined };
     setIsRemoving(true);
     try {
       // "All groups" and "Delete student" are account-level: the flow shared

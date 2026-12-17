@@ -755,6 +755,7 @@ export const Students = () => {
   const [archiveUid,        setArchiveUid]        = useState<string | null>(null);
   const [archiveReasonId,   setArchiveReasonId]   = useState("");
   const [archiveComment,    setArchiveComment]    = useState("");
+  const [archiveRecalculate, setArchiveRecalculate] = useState(false);
   // Dialog switch: false = archive the student, true = delete the student.
   const [archiveDeleteMode, setArchiveDeleteMode] = useState(false);
   // Only the archive dialog picks a reason, so they are fetched once it opens.
@@ -1057,13 +1058,14 @@ export const Students = () => {
     setArchiveReasonId("");
     setArchiveComment("");
     setArchiveDeleteMode(false);
+    setArchiveRecalculate(false);
   };
 
   // Archives a student through the shared flow (see useArchiveStudent): ends
   // every live group membership, then POST /students/{id}/status INACTIVE
   // with the picked reasonId/comment.
   const archiveStudent = async (studentId: string, reasonId?: string, comment?: string) => {
-    await archiveStudentFlow({ studentId, reasonId, comment });
+    await archiveStudentFlow({ studentId, reasonId, comment, recalculate: archiveRecalculate || undefined });
   };
 
   const handleArchiveConfirm = async () => {
@@ -1594,8 +1596,8 @@ export const Students = () => {
         reasonsError={reasonsError}
         comment={archiveComment}
         onCommentChange={setArchiveComment}
-        recalculate={false}
-        onRecalculateChange={() => {}}
+        recalculate={archiveRecalculate}
+        onRecalculateChange={setArchiveRecalculate}
         scope="all"
         onScopeChange={() => {}}
         showGroupScope={false}

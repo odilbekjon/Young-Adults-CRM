@@ -6,7 +6,7 @@ import {
   useStudentFinanceHistoryQuery,
   useStudentGroupMembershipsQuery,
 } from "../../../app/api/studentsApi";
-import { useDeletePaymentMutation } from "../../../app/api/financeApi";
+import { useDeletePaymentMutation, useReturnPaymentMoneyMutation } from "../../../app/api/financeApi";
 import { useToast } from "../../../Context/ToastContext";
 import { extractApiError } from "../../../utils/extractApiError";
 import { PaymentReceiptModal } from "../../../components/PaymentReceiptModal";
@@ -59,7 +59,7 @@ export const StudentPaymentsSection = ({
   const [editPaymentTx, setEditPaymentTx] = useState<PaymentTx | null>(null);
   const [editDebtTx, setEditDebtTx] = useState<PaymentTx | null>(null);
   const [removeDebtTx, setRemoveDebtTx] = useState<PaymentTx | null>(null);
-  const [confirm, setConfirm] = useState<{ tx: PaymentTx; mode: "refund" | "remove" } | null>(null);
+  const [confirm, setConfirm] = useState<{ tx: PaymentTx; mode: "refund" | "remove" | "return" } | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
   // DELETE /finance/payments/{id} — "Xato kiritilgan to'lovni bekor qiladi
@@ -67,21 +67,27 @@ export const StudentPaymentsSection = ({
   // both the Refund and the Remove menu items go through it (soft delete; the
   // row then shows as "refunded" and stops counting toward the balance).
   const [deletePayment, { isLoading: isDeleting }] = useDeletePaymentMutation();
+  const [returnPaymentMoney, { isLoading: isReturning }] = useReturnPaymentMoneyMutation();
 
   const runConfirm = async () => {
     if (!confirm?.tx.paymentId) return;
     setConfirmError(null);
     try {
-      await deletePayment(confirm.tx.paymentId).unwrap();
+      if (confirm.mode === "return") await returnPaymentMoney(confirm.tx.paymentId).unwrap();
+      else await deletePayment(confirm.tx.paymentId).unwrap();
       toast.success(
-        confirm.mode === "refund"
+        confirm.mode === "return"
+          ? t("studentPayments.toast.returned", "Payment money returned")
+          : confirm.mode === "refund"
           ? t("studentPayments.toast.refunded", "Payment refunded")
           : t("studentPayments.toast.removed", "Payment removed")
       );
       setConfirm(null);
     } catch (err) {
       const detail = extractApiError(err);
-      const base = confirm.mode === "refund"
+      const base = confirm.mode === "return"
+        ? t("studentPayments.errors.returnMoney", "Failed to return payment money")
+        : confirm.mode === "refund"
         ? t("studentPayments.errors.refund", "Failed to refund the payment")
         : t("studentPayments.errors.remove", "Failed to remove the payment");
       const message = detail ? `${base}: ${detail}` : base;
@@ -91,6 +97,8 @@ export const StudentPaymentsSection = ({
   };
 
   const isRefund = confirm?.mode === "refund";
+  const isReturn = confirm?.mode === "return";
+  const confirmLoading = isDeleting || isReturning;
 
   return (
     <>
@@ -108,6 +116,7 @@ export const StudentPaymentsSection = ({
         onPrint={setReceiptTx}
         onEdit={(tx) => (tx.kind === "system" ? setEditDebtTx(tx) : setEditPaymentTx(tx))}
         onRefund={(tx) => { setConfirmError(null); setConfirm({ tx, mode: "refund" }); }}
+        onReturn={(tx) => { setConfirmError(null); setConfirm({ tx, mode: "return" }); }}
         onRemove={(tx) => {
           if (tx.kind === "system") { setRemoveDebtTx(tx); return; }
           setConfirmError(null);
@@ -161,35 +170,41 @@ export const StudentPaymentsSection = ({
 
       <Dialog
         open={Boolean(confirm)}
-        onClose={() => (isDeleting ? undefined : setConfirm(null))}
+        onClose={() => (confirmLoading ? undefined : setConfirm(null))}
         PaperProps={{ sx: { borderRadius: 3, width: 400, maxWidth: "calc(100vw - 32px)" } }}
       >
         <DialogTitle sx={{ fontWeight: 600 }}>
-          {isRefund ? t("studentPayments.refundTitle", "Refund payment") : t("studentPayments.removeTitle", "Remove payment")}
+          {isReturn
+            ? t("studentPayments.returnTitle", "Return money")
+            : isRefund
+              ? t("studentPayments.refundTitle", "Refund payment")
+              : t("studentPayments.removeTitle", "Remove payment")}
         </DialogTitle>
         <DialogContent>
           <div style={{ fontSize: 14, color: "var(--color-text-secondary, #6b7280)" }}>
             {confirm && `${studentName} · ${confirm.tx.amount.toLocaleString("ru-RU")} UZS`}
           </div>
           <div style={{ fontSize: 14, color: "var(--color-text-secondary, #6b7280)", marginTop: 8 }}>
-            {isRefund
+            {isReturn
+              ? t("studentPayments.returnMessage", "Return the money actually paid. The payment will remain in history with amount 0 and status REFUNDED.")
+              : isRefund
               ? t("studentPayments.refundMessage", "This payment will be cancelled and marked as refunded. It no longer counts toward the student's balance.")
               : t("studentPayments.removeMessage", "Are you sure you want to remove this payment? It will be marked as refunded and removed from the student's balance.")}
           </div>
           {confirmError && <div style={{ marginTop: 12, fontSize: 13, color: "var(--color-danger, #ef4444)" }}>{confirmError}</div>}
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConfirm(null)} disabled={isDeleting} sx={{ color: "var(--color-text-secondary)", textTransform: "none" }}>
+          <Button onClick={() => setConfirm(null)} disabled={confirmLoading} sx={{ color: "var(--color-text-secondary)", textTransform: "none" }}>
             {t("studentPayments.cancel", "Cancel")}
           </Button>
           <Button
             variant="contained"
             color={isRefund ? "success" : "error"}
-            disabled={isDeleting}
+            disabled={confirmLoading}
             onClick={runConfirm}
             sx={{ borderRadius: 2, textTransform: "none" }}
           >
-            {isDeleting ? "…" : isRefund ? t("studentPayments.menu.refund", "Refund") : t("studentPayments.menu.remove", "Remove")}
+            {confirmLoading ? "…" : isReturn ? t("studentPayments.menu.returnMoney", "Return money") : isRefund ? t("studentPayments.menu.refund", "Refund") : t("studentPayments.menu.remove", "Remove")}
           </Button>
         </DialogActions>
       </Dialog>

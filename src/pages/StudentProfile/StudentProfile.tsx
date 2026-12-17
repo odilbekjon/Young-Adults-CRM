@@ -1466,6 +1466,7 @@ export const StudentProfile = () => {
   const [removeReasonId, setRemoveReasonId] = useState("");
   const [removeComment, setRemoveComment] = useState("");
   const [removeScope, setRemoveScope] = useState<"current" | "all">("current");
+  const [removeRecalculate, setRemoveRecalculate] = useState(false);
   const [removeDeleteMode, setRemoveDeleteMode] = useState(false);
   // Only the archive and remove-from-group dialogs pick a reason, so they are
   // fetched once one of them opens.
@@ -1791,6 +1792,7 @@ export const StudentProfile = () => {
     setRemoveComment("");
     setRemoveScope("current");
     setRemoveDeleteMode(false);
+    setRemoveRecalculate(false);
   };
 
   // Same flow as SingleGroup's handleRemoveStudent (see useArchiveStudent):
@@ -1799,7 +1801,7 @@ export const StudentProfile = () => {
   const handleRemoveFromGroupConfirm = async () => {
     const target = archiveGroupTarget;
     if (!target || isArchivingStudent) return;
-    const args = { studentId: student.uid, reasonId: removeReasonId || undefined, comment: removeComment };
+    const args = { studentId: student.uid, reasonId: removeReasonId || undefined, comment: removeComment, recalculate: removeRecalculate || undefined };
     const cached = membershipRowByGroupId.get(target.id);
     setIsArchivingStudent(true);
     try {
@@ -2017,8 +2019,8 @@ export const StudentProfile = () => {
         reasonsError={reasonsError}
         comment={archiveComment}
         onCommentChange={setArchiveComment}
-        recalculate={false}
-        onRecalculateChange={() => {}}
+        recalculate={removeRecalculate}
+        onRecalculateChange={setRemoveRecalculate}
         scope="all"
         onScopeChange={() => {}}
         showGroupScope={false}

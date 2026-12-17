@@ -443,7 +443,7 @@ describe("AllPayments: table", () => {
     );
     await screen.findByText("Student p1");
 
-    fireEvent.click(within(rowOf("Student p1")).getByRole("button"));
+    fireEvent.click(within(rowOf("Student p1")).getAllByRole("button")[0]);
     expect(await screen.findByText("Refund this payment? This action cannot be undone.")).toBeTruthy();
     expect(screen.queryByText("Student profile page")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -461,7 +461,7 @@ describe("AllPayments: table", () => {
     expect(within(voided).getByText("refunded")).toBeTruthy();
     expect(within(voided).queryByRole("button")).toBeNull();
     expect(cellOf(voided, 2).querySelector(".line-through")).not.toBeNull();
-    expect(within(rowOf("Student p1")).getByRole("button")).toBeTruthy();
+    expect(within(rowOf("Student p1")).getAllByRole("button")).toHaveLength(2);
   });
 });
 

@@ -992,6 +992,13 @@ export const financeApi = baseApi.injectEndpoints({
             // student's balance and debtor mark, and would stay stale otherwise.
             invalidatesTags: ["payment", "student", "group"],
         }),
+        returnPaymentMoney: builder.mutation<FinanceDeleteResponse, string>({
+            query: (id) => ({
+                url: `${PATHS.PAYMENTS}/${id}/return-money`,
+                method: "POST",
+            }),
+            invalidatesTags: ["payment", "student", "group"],
+        }),
         financeStats: builder.query<FinanceStats, void>({
             query: () => ({
                 url: PATHS.STATS,
@@ -1079,6 +1086,7 @@ export const {
     usePaymentsTotalQuery,
     useLazyPaymentsExcelQuery,
     useDeletePaymentMutation,
+    useReturnPaymentMoneyMutation,
     useFinanceStatsQuery,
     useFinanceOutflowsQuery,
     useWithdrawalsQuery,

@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 describe("EditPaymentDrawer", () => {
-  it("keeps the month the payment counts for: forMonth goes out as that month's first day", async () => {
+  it("sends the edited note without forMonth", async () => {
     const { requests } = stubFetch(answer);
     const { onClose } = renderDrawer();
 
@@ -48,10 +48,10 @@ describe("EditPaymentDrawer", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const [sent] = patches(requests);
-    expect(await readFormData(sent)).toEqual([["notes", "corrected note"], ["forMonth", "2026-04-01"]]);
+    expect(await readFormData(sent)).toEqual([["notes", "corrected note"]]);
   });
 
-  it("sends only what changed, plus the unchanged month (never the date unless it was edited)", async () => {
+  it("sends only what changed (never forMonth)", async () => {
     const { requests } = stubFetch(answer);
     const { onClose } = renderDrawer();
 
@@ -60,7 +60,7 @@ describe("EditPaymentDrawer", () => {
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     const fields = await readFormData(patches(requests)[0]);
-    expect(fields).toEqual([["amount", "200000"], ["forMonth", "2026-04-01"]]);
+    expect(fields).toEqual([["amount", "200000"]]);
   });
 
   it("does not send anything when nothing was changed", () => {

@@ -17,15 +17,8 @@ import type { PaymentTx } from "./buildTransactions";
 
 const day = (iso: string | null | undefined) => (iso ?? "").slice(0, 10);
 
-// Ledger month label ("2026-09" / "2026-09-01...") -> forMonth "2026-09-01".
-const monthStart = (month: string | null | undefined) => {
-  const m = /^(\d{4})-(\d{2})/.exec(month ?? "");
-  return m ? `${m[1]}-${m[2]}-01` : "";
-};
-
 // Edit an existing payment: PATCH /finance/payments/{id} (multipart/form-data,
-// every field optional). Only fields the user actually changed (or, for
-// `forMonth`, filled in — the list endpoints don't return it) are sent;
+// every field optional). Only fields the user actually changed are sent;
 // empty/false values are dropped by financeApi's FormData builder.
 export const EditPaymentDrawer = ({
   open, onClose, tx, groups,
@@ -43,7 +36,6 @@ export const EditPaymentDrawer = ({
   const [methodId, setMethodId] = useState("");
   const [method, setMethod] = useState<PaymentMethod | undefined>();
   const [date, setDate] = useState("");
-  const [forMonth, setForMonth] = useState("");
   const [notes, setNotes] = useState("");
   const [groupId, setGroupId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +47,6 @@ export const EditPaymentDrawer = ({
     setMethodId(tx.paymentMethodId ?? "");
     setMethod(undefined);
     setDate(day(tx.date));
-    setForMonth(monthStart(tx.month));
     setNotes(tx.notes ?? "");
     setGroupId(tx.groupId ?? "");
     setError(null);
@@ -84,21 +75,13 @@ export const EditPaymentDrawer = ({
       if (method) body.provider = getProviderFromMethodName(method.name);
     }
     if (date && date !== day(tx.date)) body.date = date;
-    const originalMonth = monthStart(tx.month);
-    const monthChanged = Boolean(forMonth) && monthStart(forMonth) !== originalMonth;
     if (notes.trim() !== (tx.notes ?? "").trim()) body.notes = notes.trim();
     if (groupId && groupId !== (tx.groupId ?? "")) body.groupId = groupId;
 
-    if (Object.keys(body).length === 0 && !monthChanged) {
+    if (Object.keys(body).length === 0) {
       setError(t("studentPayments.edit.noChanges", "Nothing was changed"));
       return;
     }
-    // Always send the month the payment already counts for (or the one the
-    // user picked): a PATCH without it can re-file the payment under another
-    // month (e.g. the month of the edit/date) instead of leaving it where it was.
-    // It is a MONTH, so it goes out as that month's first day: a picked "15th"
-    // would otherwise be stored as a mid-month date.
-    if (forMonth) body.forMonth = monthStart(forMonth);
 
     try {
       await updatePayment({ id: tx.paymentId, ...body }).unwrap();
@@ -152,11 +135,6 @@ export const EditPaymentDrawer = ({
         <div>
           <label style={labelStyle}>{t("addPayment.date", "Date")}</label>
           <DatePickerField value={date} onChange={setDate} />
-        </div>
-
-        <div>
-          <label style={labelStyle}>{t("addPayment.forMonth", "For month")}</label>
-          <DatePickerField value={forMonth} onChange={setForMonth} />
         </div>
 
         <div>

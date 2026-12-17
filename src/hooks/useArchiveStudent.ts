@@ -11,10 +11,12 @@ export interface ArchiveStudentArgs {
   studentId: string;
   reasonId?: string;
   comment?: string;
+  recalculate?: boolean;
 }
 
 export interface LeaveGroupArgs extends ArchiveStudentArgs {
   groupId: string;
+  recalculate?: boolean;
   // The student's live membership ids in this group when the caller already has
   // them from its cached GET /student-groups rows; looked up here otherwise.
   studentGroupIds?: string[];
@@ -68,7 +70,7 @@ export const useArchiveStudent = () => {
       .map((m) => m.id);
   };
 
-  const leaveGroup = async ({ groupId, studentId, studentGroupIds, reasonId, comment }: LeaveGroupArgs): Promise<LeaveGroupResult> => {
+  const leaveGroup = async ({ groupId, studentId, studentGroupIds, reasonId, comment, recalculate }: LeaveGroupArgs): Promise<LeaveGroupResult> => {
     const membershipIds = studentGroupIds?.length ? studentGroupIds : await findLiveMembershipIds(groupId, studentId);
     if (membershipIds.length > 0) {
       // A student can hold more than one live row in a group (added twice, say);
@@ -79,6 +81,7 @@ export const useArchiveStudent = () => {
           status: "INACTIVE",
           reasonId: reasonId || undefined,
           reason: comment?.trim() || undefined,
+          recalculate: recalculate || undefined,
         }).unwrap(),
       );
       return "left";
@@ -95,7 +98,7 @@ export const useArchiveStudent = () => {
     }
   };
 
-  const archiveStudent = async ({ studentId, reasonId, comment }: ArchiveStudentArgs) => {
+  const archiveStudent = async ({ studentId, reasonId, comment, recalculate }: ArchiveStudentArgs) => {
     const note = comment?.trim() || undefined;
 
     const live = await loadLive(studentId);
@@ -107,6 +110,7 @@ export const useArchiveStudent = () => {
         reasonId: reasonId || undefined,
         reason: note,
         isAllGroup: true,
+        recalculate: recalculate || undefined,
       }).unwrap();
       // Anything isAllGroup didn't end is picked up by a second look — only
       // worth the 3 extra requests when there was more than one membership.
@@ -117,6 +121,7 @@ export const useArchiveStudent = () => {
             status: "INACTIVE",
             reasonId: reasonId || undefined,
             reason: note,
+            recalculate: recalculate || undefined,
           }).unwrap();
         }
       }

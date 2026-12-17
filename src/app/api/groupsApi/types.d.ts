@@ -461,6 +461,7 @@ export interface UpdateStudentGroupStatusRequest {
   reasonId?: string;
   isAllGroup?: boolean;
   studentDelete?: boolean;
+  recalculate?: boolean;
 }
 
 // GET /groups/select — simplified dropdown list, distinct from GET /groups

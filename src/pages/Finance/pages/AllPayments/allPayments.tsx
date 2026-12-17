@@ -18,6 +18,7 @@ import {
   usePaymentsRangeQuery,
   useLazyPaymentsExcelQuery,
   useDeletePaymentMutation,
+  useReturnPaymentMoneyMutation,
   usePaymentMethodsQuery,
   getTooManyPaymentsTotal,
   isCompletedPaymentStatus,
@@ -28,6 +29,7 @@ import { DatePickerField } from "../../../SingleGroup/DatePickerField";
 import type { RootState } from "../../../../app/store";
 import { useBranch } from "../../../../Context/BranchContext";
 import { downloadExcelBlob } from "../../../../utils/downloadExcel";
+import { extractApiError } from "../../../../utils/extractApiError";
 import { usePersistedState } from "../../../../hooks/usePersistedState";
 import { todayLocalISO } from "../../../../utils/localDate";
 import { PaymentsChart } from "./PaymentsChart";
@@ -198,7 +200,9 @@ export const AllPayments = () => {
   const tooManyPayments = paymentsError ? getTooManyPaymentsTotal(paymentsErrorValue) : null;
   const [fetchPaymentsExcel, { isFetching: isExporting }] = useLazyPaymentsExcelQuery();
   const [deletePayment, { isLoading: isRefunding }] = useDeletePaymentMutation();
+  const [returnPaymentMoney, { isLoading: isReturning }] = useReturnPaymentMoneyMutation();
   const [refundTarget, setRefundTarget] = useState<string | null>(null);
+  const [returnTarget, setReturnTarget] = useState<string | null>(null);
   const [refundError, setRefundError] = useState<string | null>(null);
 
   const allRows = useMemo(() => rangeData?.rows ?? [], [rangeData]);
@@ -344,6 +348,20 @@ export const AllPayments = () => {
       setRefundTarget(null);
     } catch {
       setRefundError(t("finance.allPayments.refundConfirm.error"));
+    }
+  };
+
+  const confirmReturnMoney = async () => {
+    if (!returnTarget) return;
+    try {
+      await returnPaymentMoney(returnTarget).unwrap();
+      toast.success(t("finance.allPayments.returnConfirm.success", "Payment money returned"));
+      setReturnTarget(null);
+    } catch (err) {
+      const detail = extractApiError(err);
+      toast.error(detail
+        ? t("finance.allPayments.returnConfirm.errorDetail", "Failed to return payment money") + `: ${detail}`
+        : t("finance.allPayments.returnConfirm.error", "Failed to return payment money"));
     }
   };
 
@@ -733,11 +751,18 @@ export const AllPayments = () => {
                       </TableCell>
                       <TableCell sx={{ py: 0.55, borderBottom: "1px solid var(--color-border-subtle)" }} onClick={(e) => e.stopPropagation()}>
                         {!voided && (
-                          <MuiTooltip title={t("finance.allPayments.table.refund")} placement="top" arrow>
-                            <IconButton size="small" onClick={() => { setRefundError(null); setRefundTarget(p.id); }}>
-                              <FiRotateCcw size={13} />
-                            </IconButton>
-                          </MuiTooltip>
+                          <span className="inline-flex items-center gap-1">
+                            <MuiTooltip title={t("finance.allPayments.table.refund")} placement="top" arrow>
+                              <IconButton size="small" onClick={() => { setRefundError(null); setRefundTarget(p.id); }}>
+                                <FiX size={13} />
+                              </IconButton>
+                            </MuiTooltip>
+                            <MuiTooltip title={t("finance.allPayments.table.returnMoney", "Return money")} placement="top" arrow>
+                              <IconButton size="small" onClick={() => setReturnTarget(p.id)}>
+                                <FiRotateCcw size={13} />
+                              </IconButton>
+                            </MuiTooltip>
+                          </span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -795,6 +820,22 @@ export const AllPayments = () => {
           </Button>
           <Button onClick={confirmRefund} disabled={isRefunding} color="error" variant="contained" sx={{ textTransform: "none" }}>
             {isRefunding ? "…" : t("finance.allPayments.refundConfirm.confirm")}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={!!returnTarget} onClose={() => (isReturning ? undefined : setReturnTarget(null))} PaperProps={{ sx: { borderRadius: "14px", width: 380 } }}>
+        <DialogTitle sx={{ fontWeight: 600 }}>{t("finance.allPayments.returnConfirm.title", "Return payment money")}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            {t("finance.allPayments.returnConfirm.message", "Return the money actually paid. The payment will remain in history with amount 0 and status REFUNDED.")}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3 }}>
+          <Button onClick={() => setReturnTarget(null)} disabled={isReturning} sx={{ textTransform: "none" }}>
+            {t("finance.allPayments.returnConfirm.cancel", "Cancel")}
+          </Button>
+          <Button onClick={confirmReturnMoney} disabled={isReturning} color="primary" variant="contained" sx={{ textTransform: "none" }}>
+            {isReturning ? "…" : t("finance.allPayments.returnConfirm.confirm", "Return money")}
           </Button>
         </DialogActions>
       </Dialog>

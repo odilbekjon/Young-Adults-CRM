@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, IconButton, Menu, MenuItem } from "@mui/material";
-import { FiChevronDown, FiCornerUpLeft, FiEdit2, FiPrinter, FiXCircle } from "react-icons/fi";
+import { FiChevronDown, FiCornerUpLeft, FiEdit2, FiPrinter, FiRotateCcw, FiXCircle } from "react-icons/fi";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "../../../constants/FlatStudents";
 import { isCompletedPaymentStatus } from "../../../app/api/financeApi";
@@ -29,10 +29,10 @@ const tdStyle = { padding: "12px 16px", verticalAlign: "top" } as const;
 // PATCH /finance/debt/{studentId}/{groupId}.
 const actionsFor = (tx: PaymentTx) => {
   if (tx.kind === "system") {
-    return { print: true, edit: Boolean(tx.groupId), refund: false, remove: Boolean(tx.groupId) };
+    return { print: true, edit: Boolean(tx.groupId), refund: false, returnMoney: false, remove: Boolean(tx.groupId) };
   }
   const live = Boolean(tx.paymentId) && isCompletedPaymentStatus(tx.status);
-  return { print: live, edit: live, refund: live, remove: live };
+  return { print: live, edit: live, refund: live, returnMoney: live, remove: live };
 };
 
 const TypeBadge = ({ tx }: { tx: PaymentTx }) => {
@@ -155,7 +155,7 @@ const Row = ({
 };
 
 export const PaymentsTable = ({
-  transactions, isLoading, isError, onPrint, onEdit, onRefund, onRemove,
+  transactions, isLoading, isError, onPrint, onEdit, onRefund, onReturn, onRemove,
 }: {
   transactions: PaymentTx[];
   isLoading?: boolean;
@@ -163,6 +163,7 @@ export const PaymentsTable = ({
   onPrint: (tx: PaymentTx) => void;
   onEdit: (tx: PaymentTx) => void;
   onRefund: (tx: PaymentTx) => void;
+  onReturn: (tx: PaymentTx) => void;
   onRemove: (tx: PaymentTx) => void;
 }) => {
   const { t } = useTranslation();
@@ -221,6 +222,11 @@ export const PaymentsTable = ({
         {menuActions?.refund && (
           <MenuItem onClick={() => { if (menu) onRefund(menu.tx); close(); }} sx={{ fontSize: 14, color: "#16a34a", gap: 1 }}>
             <FiCornerUpLeft size={15} /> {t("studentPayments.menu.refund", "Refund")}
+          </MenuItem>
+        )}
+        {menuActions?.returnMoney && (
+          <MenuItem onClick={() => { if (menu) onReturn(menu.tx); close(); }} sx={{ fontSize: 14, color: "#2563eb", gap: 1 }}>
+            <FiRotateCcw size={15} /> {t("studentPayments.menu.returnMoney", "Return money")}
           </MenuItem>
         )}
         {menuActions?.edit && (

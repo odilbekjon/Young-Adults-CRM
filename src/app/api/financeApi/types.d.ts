@@ -14,11 +14,6 @@ export interface CreatePaymentRequest {
   branchId: string;
   groupId?: string;
   date?: string;
-  // "Qaysi oy uchun to'lov qilinmoqda (YYYY-MM-DD)" per Swagger: the month the payment is for,
-  // distinct from `date` (when it was made). The backend computes GET
-  // /finance/payments/{id}/receipt's paidMonths from it, so omitting it leaves that receipt field
-  // empty.
-  forMonth?: string;
   notes?: string;
   receiptUrl?: File;
   provider?: PaymentProvider;

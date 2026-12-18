@@ -1919,7 +1919,7 @@
         "other": "Boshqa"
       },
       "commentPlaceholder": "Izoh",
-      "recalculateBalance": "Balansni qayta hisoblash",
+      "recalculateBalance": "Ortiqcha to'lovni carry-over qilmasdan qayta hisoblash",
       "currentGroup": "Joriy guruh",
       "allGroups": "Barcha guruhlar",
       "yes": "Ha",

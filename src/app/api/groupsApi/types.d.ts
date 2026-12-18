@@ -464,6 +464,11 @@ export interface UpdateStudentGroupStatusRequest {
   recalculate?: boolean;
 }
 
+export interface DeleteStudentGroupRequest {
+  id: string;
+  recalculate?: boolean;
+}
+
 // GET /groups/select — simplified dropdown list, distinct from GET /groups
 // (which returns the full Group shape with course/room/teachers/students).
 export interface GroupSelectOption {

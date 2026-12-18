@@ -15,7 +15,7 @@ export interface CreatePaymentRequest {
   groupId?: string;
   date?: string;
   notes?: string;
-  receiptUrl?: File;
+  receipt?: File;
   provider?: PaymentProvider;
   transactionId?: string;
   metadata?: string;

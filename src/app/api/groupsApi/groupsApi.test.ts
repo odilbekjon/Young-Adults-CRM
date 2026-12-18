@@ -377,7 +377,14 @@ describe("groupsApi membership writes", () => {
     const { requests } = stubFetch(() => jsonResponse({ success: true }));
 
     await store.dispatch(
-      groupsApi.endpoints.updateStudentGroupStatus.initiate({ id: "sg1", status: "INACTIVE", reason: "Moved", isAllGroup: false, studentDelete: true }),
+      groupsApi.endpoints.updateStudentGroupStatus.initiate({
+        id: "sg1",
+        status: "INACTIVE",
+        reason: "Moved",
+        isAllGroup: false,
+        studentDelete: true,
+        recalculate: true,
+      }),
     );
 
     expect(path(requests[0].url)).toBe("/student-groups/sg1/status");
@@ -386,6 +393,7 @@ describe("groupsApi membership writes", () => {
       ["status", "INACTIVE"],
       ["reason", "Moved"],
       ["studentDelete", "true"],
+      ["recalculate", "true"],
     ]);
   });
 
@@ -665,6 +673,24 @@ describe("groupsApi freeze: the recalculate-balance checkbox", () => {
       ["recalculate", "true"],
     ]);
     expect(await readFormData(requests[1])).toEqual([["startDate", "2026-06-01"]]);
+  });
+});
+
+describe("groupsApi.deleteStudentGroup", () => {
+  it("supports recalculate in a JSON body and preserves the no-body legacy call", async () => {
+    const store = createTestStore();
+    const { requests } = stubFetch(() => jsonResponse({ success: true }));
+
+    await store.dispatch(groupsApi.endpoints.deleteStudentGroup.initiate({ id: "sg1", recalculate: true }));
+    await store.dispatch(groupsApi.endpoints.deleteStudentGroup.initiate("sg2"));
+
+    expect(path(requests[0].url)).toBe("/student-groups/sg1");
+    expect(requests[0].method).toBe("DELETE");
+    expect(requests[0].headers.get("content-type")).toContain("application/json");
+    expect(JSON.parse(requests[0].body)).toEqual({ recalculate: true });
+    expect(path(requests[1].url)).toBe("/student-groups/sg2");
+    expect(requests[1].method).toBe("DELETE");
+    expect(requests[1].body).toBe("");
   });
 });
 

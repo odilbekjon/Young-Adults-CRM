@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { API_BASE_URL } from "../baseApi";
 import { financeApi, getTooManyPaymentsTotal } from "./financeApi";
 import { createTestStore } from "../../../test/testStore";
-import { jsonResponse, stubFetch, type SentRequest } from "../../../test/fetchStub";
+import { jsonResponse, readFormData, stubFetch, type SentRequest } from "../../../test/fetchStub";
 
 const paymentJson = (id: string, over: Record<string, unknown> = {}) => ({
   id, amount: 100_000, date: "2026-11-03", status: null, student: { id: "s1", name: "Ali" },
@@ -17,6 +17,25 @@ const query = (request: SentRequest) => new URL(request.url).searchParams;
 const path = (request: SentRequest) => new URL(request.url).pathname.replace(new URL(API_BASE_URL).pathname, "");
 
 const NOVEMBER = { startDate: "2026-11-01", endDate: "2026-11-30", branchId: "b1" };
+
+describe("financeApi.createPayment", () => {
+  it("never sends the removed forMonth field", async () => {
+    const store = createTestStore();
+    const { requests } = stubFetch(() => jsonResponse({ success: true, data: { id: "p1" } }));
+
+    await store.dispatch(financeApi.endpoints.createPayment.initiate({
+      amount: 100000,
+      paymentMethodId: "m1",
+      studentId: "s1",
+      branchId: "b1",
+    }));
+
+    const fields = await readFormData(requests[0]);
+    expect(fields.map(([name]) => name)).not.toContain("forMonth");
+    expect(requests[0].method).toBe("POST");
+    expect(path(requests[0])).toBe("/finance/payments");
+  });
+});
 
 // Serves `all` the way the backend pages it: `limit` rows per page (capped at
 // `cap`, like a backend with a maximum page size).

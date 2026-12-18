@@ -39,6 +39,7 @@ import {
     ActivateFrozenStudentGroupRequest,
     UpdateStudentGroupRequest,
     UpdateStudentGroupStatusRequest,
+    DeleteStudentGroupRequest,
     CourseGroup,
     GroupDay,
 } from "./types";
@@ -407,8 +408,7 @@ const buildStudentGroupsQueryString = (args: StudentGroupsRequest = {}): string 
 // POST .../freeze, PATCH /student-groups/{id} and PATCH .../status all take multipart/form-data.
 //
 // A boolean `false` is skipped, not sent: multipart can only carry the string "false", which this
-// backend rejects or coerces to true. Boolean fields such as isAllGroup and studentDelete default
-// to false server-side; `true` is still sent.
+// backend rejects or coerces to true. Boolean fields default to false server-side; `true` is still sent.
 const appendStudentGroupFormData = (data: Record<string, string | number | boolean | undefined>): FormData => {
     const formData = new FormData();
     Object.entries(data).forEach(([key, value]) => {
@@ -832,11 +832,15 @@ export const groupsApi = baseApi.injectEndpoints({
         // -> DELETED, exitedAt set); distinct from removeStudentFromGroup
         // above (DELETE /groups/{id}/students/{studentId}), which predates
         // this documented resource.
-        deleteStudentGroup: builder.mutation<StudentGroupActionResponse, string>({
-            query: (id) => ({
-                url: `${PATHS.STUDENT_GROUPS}/${id}`,
-                method: "DELETE",
-            }),
+        deleteStudentGroup: builder.mutation<StudentGroupActionResponse, string | DeleteStudentGroupRequest>({
+            query: (arg) => {
+                const { id, recalculate } = typeof arg === "string" ? { id: arg, recalculate: undefined } : arg;
+                return {
+                    url: `${PATHS.STUDENT_GROUPS}/${id}`,
+                    method: "DELETE",
+                    ...(recalculate ? { body: { recalculate: true } } : {}),
+                };
+            },
             invalidatesTags: ["studentGroup", "group", "student"],
         }),
     })

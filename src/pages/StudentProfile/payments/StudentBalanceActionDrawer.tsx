@@ -1,15 +1,12 @@
-import { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MdKeyboardArrowDown } from "react-icons/md";
 import { RightDrawer } from "../../../components/RightDrawer";
-import { PaymentMethodPicker } from "../../../components/PaymentMethodPicker";
 import { DatePickerField } from "../../SingleGroup/DatePickerField";
 import { useToast } from "../../../Context/ToastContext";
-import { useCreateWithdrawalMutation } from "../../../app/api/financeApi";
-import { useWriteOffStudentMutation } from "../../../app/api/studentsApi";
+import { isCompletedPaymentStatus, useReturnPaymentMoneyMutation } from "../../../app/api/financeApi";
+import { useStudentPaymentsQuery, useWriteOffStudentMutation } from "../../../app/api/studentsApi";
 import type { StudentGroupMembership } from "../../../app/api/studentsApi/types";
-import type { RootState } from "../../../app/store";
 import { extractApiError } from "../../../utils/extractApiError";
 import { todayLocalISO } from "../../../utils/localDate";
 import { submitOnEnter } from "../../../utils/submitOnEnter";
@@ -28,13 +25,8 @@ const hintStyle: React.CSSProperties = { fontSize: 12, color: "var(--color-text-
 
 const todayISO = todayLocalISO;
 
-// "Return money" and "Write-off", opened from the chevron next to "Add payment".
-//  - Return money: the student gets cash back. It is recorded through POST /finance/withdrawals
-//    (recipient = the student, chosen payment method, header branch, comment in `reason`). That
-//    endpoint knows nothing about the student, so their balance is not reduced.
-//  - Write-off: part of the debt is forgiven (no cash moves). POST /students/{id}/write-off is a
-//    proposed contract (see WriteOffStudentRequest); until the backend has it, submitting shows the
-//    server's error.
+// "Return money" returns a selected completed payment in full. "Write-off"
+// forgives part of the debt without moving cash.
 export const StudentBalanceActionDrawer = ({
   action, onClose, studentId, studentName, memberships,
 }: {
@@ -48,14 +40,28 @@ export const StudentBalanceActionDrawer = ({
   const toast = useToast();
   const open = action !== null;
   const isReturn = action === "return";
-  const branchId = useSelector((s: RootState) => s.branch.selectedBranchId);
 
-  const [createWithdrawal, { isLoading: isReturning }] = useCreateWithdrawalMutation();
+  const [returnPaymentMoney, { isLoading: isReturning }] = useReturnPaymentMoneyMutation();
   const [writeOff, { isLoading: isWritingOff }] = useWriteOffStudentMutation();
   const isSaving = isReturning || isWritingOff;
+  const {
+    currentData: paymentsData,
+    isFetching: isPaymentsFetching,
+    isError: isPaymentsError,
+    error: paymentsError,
+  } = useStudentPaymentsQuery(
+    { id: studentId, page: 1, limit: 50 },
+    { skip: !open || !isReturn || !studentId },
+  );
+  const returnablePayments = useMemo(
+    () => (paymentsData?.rows ?? []).filter((payment) =>
+      payment.id && payment.amount > 0 && isCompletedPaymentStatus(payment.status),
+    ),
+    [paymentsData],
+  );
 
   const [amount, setAmount] = useState("");
-  const [paymentMethodId, setPaymentMethodId] = useState("");
+  const [paymentId, setPaymentId] = useState("");
   const [groupId, setGroupId] = useState("");
   const [date, setDate] = useState(todayISO());
   const [comment, setComment] = useState("");
@@ -63,8 +69,16 @@ export const StudentBalanceActionDrawer = ({
 
   useEffect(() => {
     if (!open) return;
-    setAmount(""); setPaymentMethodId(""); setGroupId(""); setDate(todayISO()); setComment(""); setError(null);
+    setAmount(""); setPaymentId(""); setGroupId(""); setDate(todayISO()); setComment(""); setError(null);
   }, [open, action]);
+
+  useEffect(() => {
+    if (!open || !isReturn) return;
+    setPaymentId((current) => {
+      if (current && returnablePayments.some((payment) => payment.id === current)) return current;
+      return returnablePayments.length === 1 ? returnablePayments[0].id : "";
+    });
+  }, [open, isReturn, returnablePayments]);
 
   const title = isReturn
     ? t("studentPayments.actions.returnMoney", "Return money")
@@ -79,29 +93,25 @@ export const StudentBalanceActionDrawer = ({
 
   const handleSubmit = async () => {
     setError(null);
-    const value = Number(amount);
-    if (!amount || !Number.isFinite(value) || value <= 0) {
-      setError(t("addPayment.errors.amount", "Enter a valid amount"));
-      return;
-    }
-
     if (isReturn) {
-      if (!paymentMethodId) { setError(t("addWithdrawal.errors.paymentMethodId", "Select a payment method")); return; }
-      if (!branchId) { setError(t("addWithdrawal.errors.branch", "Select a branch in the header")); return; }
+      if (isPaymentsError || isPaymentsFetching) return;
+      if (!paymentId || !returnablePayments.some((payment) => payment.id === paymentId)) {
+        setError(t("studentPayments.actions.selectPayment", "Select an active payment to return"));
+        return;
+      }
       try {
-        await createWithdrawal({
-          recipientName: studentName,
-          amount: value,
-          paymentMethodId,
-          branchId,
-          date: date || undefined,
-          reason: [`Return money (student ${studentId})`, comment.trim()].filter(Boolean).join(": "),
-        }).unwrap();
+        await returnPaymentMoney(paymentId).unwrap();
         toast.success(t("studentPayments.actions.returnDone", "Money returned"));
         onClose();
       } catch (err) {
         fail(err, t("studentPayments.actions.returnError", "Failed to return the money"));
       }
+      return;
+    }
+
+    const value = Number(amount);
+    if (!amount || !Number.isFinite(value) || value <= 0) {
+      setError(t("addPayment.errors.amount", "Enter a valid amount"));
       return;
     }
 
@@ -137,8 +147,29 @@ export const StudentBalanceActionDrawer = ({
 
         {isReturn ? (
           <div>
-            <label style={labelStyle}>{t("addWithdrawal.paymentMethodId", "Payment method")}</label>
-            <PaymentMethodPicker value={paymentMethodId} onChange={setPaymentMethodId} />
+            <label style={labelStyle}>{t("studentPayments.actions.paymentToReturn", "Payment to return")}</label>
+            {isPaymentsFetching ? (
+              <div style={hintStyle}>{t("common.loading", "Loading payments...")}</div>
+            ) : isPaymentsError ? (
+              <div style={{ fontSize: 13, color: "#d93f4f" }}>
+                {extractApiError(paymentsError) || t("studentPayments.actions.paymentsLoadError", "Failed to load payments")}
+              </div>
+            ) : returnablePayments.length === 0 ? (
+              <div style={hintStyle}>{t("studentPayments.actions.noPaymentsToReturn", "No active payments are available to return.")}</div>
+            ) : (
+              <select
+                value={paymentId}
+                onChange={(e) => setPaymentId(e.target.value)}
+                style={{ ...inputStyle, appearance: "none" }}
+              >
+                <option value="">{t("studentPayments.actions.selectPayment", "Select a payment")}</option>
+                {returnablePayments.map((payment) => (
+                  <option key={payment.id} value={payment.id}>
+                    {[payment.date?.slice(0, 10), payment.amount.toLocaleString("ru-RU"), payment.groupName].filter(Boolean).join(" · ")} UZS
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         ) : (
           <div>
@@ -162,45 +193,45 @@ export const StudentBalanceActionDrawer = ({
           </div>
         )}
 
-        <div>
-          <label style={labelStyle}>{t("addPayment.amount", "Amount")}</label>
-          <input
-            style={inputStyle}
-            type="number"
-            min={0}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0"
-          />
-          <div style={hintStyle}>
-            {isReturn
-              ? t("studentPayments.actions.returnHint", "Cash given back to the student. It is recorded as a cashbox withdrawal.")
-              : t("studentPayments.actions.writeOffHint", "Cancels part of the student's debt. No cash moves — the balance simply increases.")}
+        {!isReturn && (
+          <div>
+            <label style={labelStyle}>{t("addPayment.amount", "Amount")}</label>
+            <input
+              style={inputStyle}
+              type="number"
+              min={0}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0"
+            />
+            <div style={hintStyle}>
+              {t("studentPayments.actions.writeOffHint", "Cancels part of the student's debt. No cash moves — the balance simply increases.")}
+            </div>
           </div>
-        </div>
+        )}
 
-        <div>
+        {!isReturn && <div>
           <label style={labelStyle}>{t("addPayment.date", "Date")}</label>
           <DatePickerField value={date} onChange={setDate} />
-        </div>
+        </div>}
 
-        <div>
+        {!isReturn && <div>
           <label style={labelStyle}>
-            {isReturn ? t("addPayment.comment", "Comment") : t("studentPayments.debt.reason", "Reason")}
+            {t("studentPayments.debt.reason", "Reason")}
           </label>
           <textarea
             style={{ ...inputStyle, minHeight: 80, resize: "vertical" }}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
           />
-        </div>
+        </div>}
 
         {error && <div style={{ fontSize: 13, color: "#d93f4f" }}>{error}</div>}
 
         <div>
           <button
             onClick={handleSubmit}
-            disabled={isSaving}
+            disabled={isSaving || (isReturn && (isPaymentsFetching || isPaymentsError || returnablePayments.length === 0))}
             style={{
               background: "#e5484d", color: "#fff", border: "none", borderRadius: 20, padding: "11px 32px",
               fontSize: 14, fontWeight: 600, cursor: isSaving ? "default" : "pointer", opacity: isSaving ? 0.7 : 1,

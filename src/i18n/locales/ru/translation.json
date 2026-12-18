@@ -1925,7 +1925,7 @@
         "other": "Другое"
       },
       "commentPlaceholder": "Комментарий",
-      "recalculateBalance": "Пересчитать баланс",
+      "recalculateBalance": "Пересчитать без переноса переплаты",
       "currentGroup": "Текущая группа",
       "allGroups": "Все группы",
       "yes": "Да",

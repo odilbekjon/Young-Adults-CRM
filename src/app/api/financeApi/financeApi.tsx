@@ -93,7 +93,7 @@ export const getTooManyPaymentsTotal = (error: unknown): number | null => {
 };
 
 const appendPaymentFormData = (formData: FormData, data: Partial<CreatePaymentRequest>) => {
-    const { receiptUrl, ...rest } = data;
+    const { receipt, ...rest } = data;
     (Object.keys(rest) as (keyof typeof rest)[]).forEach((key) => {
         const value = rest[key];
         // Empty values are never sent: on a multipart body they'd arrive as
@@ -103,7 +103,7 @@ const appendPaymentFormData = (formData: FormData, data: Partial<CreatePaymentRe
         if (value === undefined || value === null || value === "") return;
         formData.append(key, String(value));
     });
-    if (receiptUrl) formData.append("receiptUrl", receiptUrl);
+    if (receipt) formData.append("receipt", receipt);
 };
 
 // `isDefault` is never sent: this backend's validator rejects it for any value on create and update

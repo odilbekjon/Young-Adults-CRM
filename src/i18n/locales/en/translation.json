@@ -1919,7 +1919,7 @@
         "other": "Other"
       },
       "commentPlaceholder": "Comment",
-      "recalculateBalance": "Recalculate the balance",
+      "recalculateBalance": "Recalculate without carrying over the overpayment",
       "currentGroup": "Current group",
       "allGroups": "All groups",
       "yes": "Yes",
